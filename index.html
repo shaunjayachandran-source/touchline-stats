@@ -1,0 +1,1224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Touchline stats</title>
+<meta name="claude:search" content="A sideline stat tracker for youth soccer games. Run the game clock, set a starting lineup, swap players with two taps and see fair playing time in minutes. Log goals, assists, shots, saves, tackles, corners, fouls and cards by player, then copy a soccer box score as text or CSV. A soccer sibling to Courtside stats.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, quick, built for a parent or coach on a sideline with one thumb free
+   IDEA: the scoreboard and match clock on top, a scorer's book underneath, each team in its own jersey colours
+   PICTURE: the live board, the clock and the big tap pad are the picture
+   COLOUR and TYPE: team colours lead (set in Setup), green for makes, orange for "pick next"; Oswald numbers, Inter text
+   LAYOUT: sticky board, players then stat pad; side by side on tablets and phones held sideways */
+:root{color-scheme:light dark;--bg:light-dark(#eef2f6,#0b1320);--ink:light-dark(#0f1b2a,#e8edf4);--mut:light-dark(#566375,#97a5b8);--card:light-dark(#fff,#15202f);--line:light-dark(#d3dbe6,#2a3a50);--ball:light-dark(#d9560f,#ff7a2e);--make:light-dark(#17784a,#2fae6d);--out:light-dark(#c62f22,#ff6b5c);--well:light-dark(#e2e8f0,#1a2637);--us:#14284b;--us-ink:#fff;--opp:#c8102e;--opp-ink:#fff;
+--z:1;--kh:calc(var(--z)*clamp(48px,6.4vh,84px));--kf:calc(var(--z)*clamp(15px,.6vw + 1.3vh,21px));--pw:calc(var(--z)*clamp(60px,4vw + 4vh,120px));--ph:calc(var(--z)*clamp(58px,7.8vh,100px));--nf:calc(var(--z)*clamp(19px,.8vw + 2vh,34px))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root[data-size=compact]{--z:.85}:root[data-size=large]{--z:1.2}:root[data-size=xl]{--z:1.4}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--ball);outline-offset:2px}
+.num{font-family:Oswald,Impact,sans-serif;font-weight:600;font-variant-numeric:tabular-nums}
+.band{padding:16px max(4vw,12px) 40px;max-width:1240px;margin:0 auto}
+.scroll{overflow-x:auto}
+.us{--c:var(--us);--ci:var(--us-ink)}.opp{--c:var(--opp);--ci:var(--opp-ink)}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1px var(--line);flex:none}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.board{position:sticky;top:0;z-index:5;background:#0c2419;color:#fff;padding:8px max(3vw,10px) 0;box-shadow:0 2px 10px #0004}
+.brow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;max-width:900px;margin:0 auto}
+.side{display:block;width:100%;font:inherit;border:0;cursor:pointer;text-align:center;background:var(--c);color:var(--ci);border-radius:12px;padding:4px 6px;box-shadow:inset 0 0 0 1px #ffffff30;transition:transform .1s}
+.side:active{transform:scale(.97)}
+.side[aria-pressed=true]{box-shadow:inset 0 0 0 1px #ffffff30,0 0 0 3px #0c2419,0 0 0 6px var(--ball)}
+.tn{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sc{font-size:clamp(40px,4vh + 3vw,72px);line-height:1.05}
+.tf{font-size:13px;min-height:20px}
+.bonus{display:inline-block;border:1.5px solid currentColor;border-radius:4px;padding:0 5px;font-weight:700;font-size:12px;margin-left:4px}
+.mid{display:flex;align-items:center;gap:4px}
+.mid button{width:44px;height:44px;border-radius:50%;border:1px solid #ffffff55;background:#ffffff14;color:#fff;font-size:22px}
+.midcol{display:grid;gap:4px;justify-items:center}
+.clock{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;min-width:128px;padding:0 12px;border-radius:22px;border:2px solid #fff;background:none;color:#fff;font:600 22px/1 Oswald,Impact,sans-serif;font-variant-numeric:tabular-nums}
+.clock svg{width:14px;height:14px;fill:currentColor;flex:none}
+.clock.run{background:#fff;color:#0c2419}.clock.run.over{background:var(--ball);border-color:var(--ball);color:#fff}
+.per{font-size:24px;min-width:56px;text-align:center;background:#ffffff1a;border-radius:8px;padding:2px 8px}
+.tabs{display:flex;gap:4px;justify-content:center;margin-top:4px}
+.tabs button{border:0;background:none;color:#ffffffcc;padding:6px 16px;min-height:44px;font-weight:600;border-bottom:3px solid transparent}
+.tabs button[aria-selected=true]{color:#fff;border-bottom-color:var(--ball)}
+.xs{max-width:900px;margin:6px auto 0;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;font-size:14px;padding:4px 8px;border-radius:10px;background:#ffffff14}
+.xs.stale{background:var(--ball);color:#fff;font-weight:700}
+.xs a,.xs button{min-height:40px;display:inline-flex;align-items:center;padding:0 12px;border-radius:8px;border:1.5px solid #fff;background:none;color:#fff;font-weight:700;text-decoration:none;font-size:14px}
+.xs button{background:#fff;color:#0c2419}
+@media (orientation:landscape) and (max-height:520px){.board{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:6px 10px}.xs{order:3;flex:1 1 100%;margin:0;padding:2px 8px}.xs a,.xs button{min-height:34px}.brow{flex:1}.tabs{margin:0;flex:none}.sc{font-size:34px}.tf{min-height:0}.per{font-size:22px}.midcol{display:flex}.clock{min-width:104px;font-size:18px}}
+</style>
+<header class="board">
+  <div class="brow">
+    <button class="side us" data-pickside="us" aria-pressed="false"><div class="tn" id="usName">Us</div><div class="sc num" id="usScore">0</div><div class="tf" id="usSub"></div></button>
+    <div class="midcol"><div class="mid"><button id="perPrev" aria-label="Previous period">‹</button><div class="per num" id="per" aria-live="polite">H1</div><button id="perNext" aria-label="Next period">›</button></div><button class="clock" id="clock"></button></div>
+    <button class="side opp" data-pickside="opp" aria-pressed="false"><div class="tn" id="oppName">Them</div><div class="sc num" id="oppScore">0</div><div class="tf" id="oppSub"></div></button>
+  </div>
+  <div class="xs" id="xsync" hidden aria-live="polite"></div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="game">Game</button>
+    <button role="tab" data-tab="box">Box score</button>
+    <button role="tab" data-tab="setup">Setup</button>
+  </nav>
+</header>
+
+<style>
+.game{display:grid;gap:14px;grid-template-areas:"pl" "pad" "log"}
+@media (min-width:900px),(orientation:landscape) and (min-width:640px){.game{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"pl pad" "log pad";align-items:start}}
+.hint{margin:0 0 8px;font-weight:600;min-height:24px}
+.voice{display:flex;gap:8px}
+.voice input{flex:1;min-height:52px;font-size:17px;border:2px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card)}
+.voice input:focus{border-color:var(--ball);outline:none}
+.voice .btn{min-height:52px;flex:none}
+.voice .btn[aria-pressed=true]{background:var(--out);border-color:var(--out);color:#fff}
+.vmsg{margin:4px 0 10px;font-size:14px;min-height:20px;color:var(--mut)}
+.vmsg.ok{color:var(--make);font-weight:600}.vmsg.bad{color:var(--out);font-weight:600}
+.note{font-size:13px;color:var(--mut);margin:6px 0 0}
+.seg{display:flex;gap:4px;background:var(--well);border-radius:12px;padding:4px;margin-bottom:10px}
+.seg button{flex:1;min-height:44px;border:0;border-radius:9px;background:none;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;overflow:hidden}
+.seg button[aria-pressed=true]{background:var(--card);box-shadow:0 0 0 2px var(--ball)}
+.gh{display:flex;align-items:center;gap:8px;font-weight:700;margin:10px 0 6px}
+.players{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--pw),1fr));gap:6px}
+.pl{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:4px 2px;min-height:var(--ph);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1.15}
+.pl b{background:var(--c);color:var(--ci);font:600 var(--nf)/1.15 Oswald,Impact,sans-serif;min-width:1.9em;padding:0 .2em;border-radius:6px;box-shadow:inset 0 0 0 1px #0002}
+.pl .nm{font-size:calc(var(--z)*13px);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl .mt{font-size:calc(var(--z)*11.5px);color:var(--mut);white-space:nowrap}
+.pl.tm b{font:700 calc(var(--z)*14px)/1.6 Inter,sans-serif;padding:0 .5em}
+.pl.tm .mt{white-space:normal;text-align:center}
+.pl.sel{border-color:var(--c);background:color-mix(in srgb,var(--c) 14%,var(--card));box-shadow:0 0 0 2px var(--c),0 0 0 4px var(--ink)}
+.pl.warn .mt{color:var(--ball);font-weight:700}
+.pl.out{opacity:.6}.pl.out .mt{color:var(--out);font-weight:700}
+.picking .pl{border-style:dashed;border-color:var(--ball)}
+.assist{background:color-mix(in srgb,var(--ball) 12%,var(--card));border:2px solid var(--ball);border-radius:12px;padding:10px;margin-bottom:10px}
+.assist p{margin:0 0 8px;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{min-height:44px;min-width:52px;border-radius:22px;border:1px solid var(--line);background:var(--card);padding:0 12px;font-weight:600;font-size:calc(var(--z)*15px)}
+.chips .skip{background:none;border-style:dashed}
+.grp{margin-bottom:10px}
+.grp h3{font-size:13px;font-weight:600;color:var(--mut);margin:0 0 6px;display:flex;align-items:center;gap:6px}
+.keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.k{min-height:var(--kh);border-radius:12px;border:2px solid var(--line);background:var(--card);font-weight:700;font-size:var(--kf);line-height:1.15;padding:4px}
+.k.mk{background:var(--make);border-color:var(--make);color:#fff}
+.k.ms{color:var(--mut)}
+.k.bad{border-color:var(--ink)}
+.k.yel{background:#f2c200;border-color:#f2c200;color:#111}.k.red{background:#c62f22;border-color:#c62f22;color:#fff}
+.k.pend{box-shadow:0 0 0 3px var(--ball);border-color:var(--ball)}
+.quick{background:var(--well);border-radius:12px;padding:10px}
+.quick .keys{grid-template-columns:repeat(3,minmax(0,1fr))}
+.logbar{display:flex;justify-content:space-between;align-items:center;margin:0 0 6px;gap:8px}
+.logbar h3{margin:0;font-size:16px}
+.btn{min-height:44px;border-radius:10px;border:2px solid var(--line);background:var(--card);padding:0 14px;font-weight:600}
+.btn.pri{background:var(--us);border-color:var(--us);color:var(--us-ink)}
+.btn[data-armed]{background:var(--out);border-color:var(--out);color:#fff}
+.log{list-style:none;margin:0;padding:0}
+.log li{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:15px}
+.log .p{color:var(--mut);font-size:13px;width:44px;flex:none}
+.log span{flex:1}
+.log button{flex:none;min-height:36px;min-width:44px;border:0;background:none;color:var(--mut);font-size:13px}
+.log button[data-armed]{color:var(--out);font-weight:700}
+.game{grid-template-areas:"pl" "pad" "bn" "log"}
+@media (min-width:900px),(orientation:landscape) and (min-width:640px){.game{grid-template-areas:"pl pad" "bn pad" "log pad";grid-template-rows:auto auto 1fr}}
+.pl em{font:700 11px/1.4 Inter,sans-serif;background:var(--ink);color:var(--card);border-radius:4px;padding:0 3px}
+.pl .mt i{font-style:normal}
+.pl .st{color:var(--ink);font-weight:600;min-height:1.15em}
+.bench .pl{background:none}.bench .pl.sel{background:color-mix(in srgb,var(--c) 14%,var(--card))}
+.gh .help{font-size:13px;color:var(--mut);font-weight:400}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}.acts .btn{flex:1 1 130px}
+.crow{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:13px;color:var(--mut)}.crow span{flex:1}
+.seg button small{font-size:11px;font-weight:600;color:var(--mut)}#fmt button{gap:4px;padding:0 4px}
+.two-k{grid-template-columns:repeat(2,minmax(0,1fr))}
+.more summary{font-size:13px;font-weight:600;color:var(--mut);min-height:44px;display:flex;align-items:center;cursor:pointer}.more{margin:0 0 10px}.more summary{border:2px solid var(--line);border-radius:12px;padding:0 14px;justify-content:space-between;background:none}.more summary::-webkit-details-marker{display:none}.more summary::after{content:'+';font-size:20px}.more[open] summary::after{content:'–'}.more[open] summary{margin-bottom:8px}
+</style>
+<main class="band">
+<section id="v-game">
+  <div class="game">
+    <div style="grid-area:pl">
+      <div class="voice">
+        <input id="vbox" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="Say or type a play" placeholder="Say or type a play: “7 goal”">
+        <button class="btn" id="vmic" type="button" hidden aria-pressed="false">Speak</button>
+      </div>
+      <p class="vmsg" id="vmsg" aria-live="polite"></p>
+      <div class="seg" id="seg"></div>
+      <div class="seg" id="fmt" hidden></div>
+      <div class="acts" id="acts"></div>
+      <div id="assist" class="assist" hidden></div>
+      <p class="hint" id="hint" aria-live="polite"></p>
+      <div id="grids"></div>
+      <p class="note" id="sampleNote" hidden>Sample roster: put in your own players under Setup.</p>
+      <p class="note" id="saveNote"></p>
+    </div>
+    <div style="grid-area:pad">
+      <div id="shoot" hidden></div>
+      <div class="grp stats"><h3>Attack</h3><div class="keys"><button class="k mk" data-s="g">Goal</button><button class="k " data-s="son">Shot on target</button><button class="k ms" data-s="soff">Shot off target</button><button class="k " data-s="ast">Assist</button><button class="k " data-s="ck">Corner kick</button><button class="k ms" data-s="os">Offside</button></div></div>
+      <div class="grp stats"><h3>Defend</h3><div class="keys"><button class="k mk" data-s="sv">Save</button><button class="k " data-s="tk">Tackle won</button><button class="k " data-s="int">Interception</button></div></div>
+      <div class="grp stats"><h3>Fouls and cards</h3><div class="keys"><button class="k bad" data-s="f">Foul</button><button class="k yel" data-s="yc">Yellow card</button><button class="k red" data-s="rc">Red card</button></div></div>
+      <details class="more stats"><summary>Penalties and own goals</summary><div class="keys"><button class="k mk" data-s="pg">Penalty goal</button><button class="k ms" data-s="px">Penalty missed</button><button class="k bad" data-s="og">Own goal</button></div></details>
+      <div class="quick opp" id="quick"><div class="grp" style="margin:0"><h3><i class="dot"></i><span id="quickLbl">Opponent quick buttons</span></h3><div class="keys"><button class="k mk" data-q="g">Goal</button><button class="k " data-q="son">Shot we saved</button><button class="k ms" data-q="soff">Shot off target</button><button class="k " data-q="ck">Corner kick</button><button class="k ms" data-q="os">Offside</button><button class="k bad" data-q="f">Foul</button></div></div></div>
+      <div class="crow" id="clockrow"><span>Fix the clock</span><button class="btn" data-nudge="-60">−1 min</button><button class="btn" data-nudge="-10">−10 s</button><button class="btn" data-nudge="60">+1 min</button></div>
+    </div>
+    <div style="grid-area:bn" id="benchbox"></div>
+    <div style="grid-area:log">
+      <div class="logbar"><h3>Play by play</h3><button class="btn" id="undo">Undo last</button></div>
+      <ol class="log" id="log"></ol>
+    </div>
+  </div>
+</section>
+
+<style>
+h2{font-size:clamp(28px,5vw,40px);line-height:1.05;margin:4px 0 6px;text-wrap:balance}
+h3.th{display:flex;align-items:center;gap:8px;margin:22px 0 4px}
+.sub{color:var(--mut);margin:0 0 16px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-size:13px;color:var(--mut);font-weight:600}
+th:nth-child(-n+2),td:nth-child(-n+2){text-align:left}
+#perTable th:nth-child(2),#perTable td:nth-child(2),#cmp th,#cmp td{text-align:right}
+#perTable td:first-child,#cmp td:first-child,#cmp th:first-child{text-align:left}
+td.nm{white-space:normal;min-width:90px}
+tr.dim td{color:var(--mut)}
+tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
+.pts{font-weight:700}
+#cmp{max-width:560px}
+.bx th:nth-child(1),.bx td:nth-child(1){position:sticky;left:0;z-index:1;width:40px;min-width:40px;max-width:40px;background:var(--bg)}
+.bx th:nth-child(2),.bx td:nth-child(2){position:sticky;left:40px;z-index:1;background:var(--bg);box-shadow:inset -1px 0 0 var(--line);max-width:150px}
+.lead{margin:8px 0 0;font-size:15px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+pre{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;font:15px/1.5 Inter,system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere}
+details{margin:12px 0}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+textarea,input,select{display:block;width:100%;max-width:100%;font-size:16px;padding:10px;border:2px solid var(--line);border-radius:10px;background:var(--card)}
+input,select{min-height:48px}
+input[type=date]{-webkit-appearance:none;appearance:none;min-width:0;text-align:left}
+input[type=date]::-webkit-date-and-time-value{text-align:left}
+label{display:block;font-weight:600;margin:14px 0 4px}
+.help{font-size:13px;color:var(--mut);font-weight:400}
+.hist{list-style:none;padding:0;margin:0}
+.hist li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.hist span{flex:1 1 200px}
+dl.gl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:15px}dl.gl dt{font-weight:700}dl.gl dd{margin:0}
+.goals{list-style:none;padding:0;margin:0}.goals li{display:flex;align-items:center;gap:8px;padding:4px 0}
+.bar{display:grid;grid-template-columns:minmax(0,120px) minmax(0,1fr) 104px;gap:8px;align-items:center;font-size:14px;padding:3px 0}
+.bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bar i{height:14px;border-radius:7px;background:var(--well);overflow:hidden}.bar u{display:block;height:100%;background:var(--c);box-shadow:inset 0 0 0 1px var(--line);border-radius:7px}.bar b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+#bars{max-width:640px}
+</style>
+<section id="v-box" hidden>
+  <h2 id="boxTitle"></h2>
+  <p class="sub" id="boxSub"></p>
+  <div class="scroll"><table id="perTable"></table></div>
+  <h3 class="th">Goals</h3>
+  <ul class="goals" id="goals"></ul>
+  <h3 class="th">Team comparison</h3>
+  <div class="scroll"><table id="cmp"></table></div>
+  <div id="ptables"></div>
+  <p class="note">Scroll sideways for every stat; the number and name stay put. Goals allowed (GA) go to whoever was in goal at the time.</p>
+  <h3 class="th">Playing time</h3>
+  <div id="bars"></div>
+  <label for="notes">Game notes <span class="help">(goes at the bottom of the copied box score)</span></label>
+  <textarea id="notes" rows="3" placeholder="Great passing out of the back. Work on throw-ins."></textarea>
+  <div class="row">
+    <button class="btn pri" id="copyText">Copy box score</button>
+    <button class="btn" id="copyRecap">Copy quick recap</button>
+    <button class="btn" id="copyCsv">Copy as CSV (spreadsheet)</button>
+    <button class="btn" id="sendSheet" hidden>Send to Google Sheet</button>
+    <button class="btn" id="sendDoc" hidden>Send to Google Docs</button>
+    <button class="btn" id="endGame">End game and save</button>
+  </div>
+  <p class="note" id="sheetMsg" aria-live="polite"></p>
+  <details id="plainWrap"><summary>Preview what gets copied</summary><pre id="plain"></pre></details>
+  <h3>Saved games</h3>
+  <ul class="hist" id="hist"></ul>
+  <div id="season"></div>
+  <details><summary>What the stats mean</summary>
+    <dl class="gl"><dt>MIN</dt><dd>Minutes on the field, from the clock and your subs</dd><dt>G</dt><dd>Goals</dd><dt>A</dt><dd>Assist: the pass that led straight to a goal</dd><dt>SH</dt><dd>Shots: every try at goal, including goals and missed penalties</dd><dt>SOG</dt><dd>Shots on goal (on target): went in, or would have without a save</dd><dt>SV</dt><dd>Saves: the keeper stopped a shot on target</dd><dt>GA</dt><dd>Goals allowed while this player was in goal</dd><dt>TKL</dt><dd>Tackle won: took the ball off an opponent</dd><dt>INT</dt><dd>Interception: cut out a pass</dd><dt>FC</dt><dd>Fouls committed</dd><dt>YC / RC</dt><dd>Yellow and red cards. Two yellows add a red, and that player leaves the field</dd><dt>Futsal fouls</dt><dd>Team fouls add up each half. After five, every foul gives the other team a free kick with no wall</dd><dt>Offside</dt><dd>Player was past the last defender when the ball was played to them</dd><dt>PKs</dt><dd>Penalty shootout to settle a tie. Kicks don’t count as goals in player stats</dd></dl>
+  </details>
+</section>
+
+<style>
+.teams{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.tcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px 14px 14px}
+.tcard h3{display:flex;align-items:center;gap:8px;margin:12px 0 0}
+.tcard h3 .dot{width:18px;height:18px}
+.sw{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.sw button{width:44px;height:44px;border-radius:10px;border:2px solid var(--line);background:var(--v)}
+.sw button[aria-pressed=true]{box-shadow:0 0 0 3px var(--ink);border-color:var(--card)}
+.sw input{width:56px;height:44px;padding:2px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:0 4px;max-width:730px;margin:0 -5px}
+.two>div{min-width:0;overflow:hidden;padding:0 5px 5px}
+.sizes{max-width:520px}
+.pick{display:flex;flex-wrap:wrap;gap:8px}
+.pick select{flex:1 1 190px;width:auto}
+.scan{margin-top:10px}
+.scan .btn:disabled{opacity:.6}
+.rev{margin-top:10px;border:2px solid var(--ball);border-radius:12px;padding:10px 12px;background:color-mix(in srgb,var(--ball) 8%,var(--card))}
+.rev ol{list-style:none;padding:0;margin:6px 0;max-height:280px;overflow:auto;columns:2 140px;font-size:15px}
+.rev li{padding:3px 0;break-inside:avoid}
+.rlist{display:grid;gap:6px;margin:8px 0;max-height:360px;overflow:auto}
+.rrow{display:grid;grid-template-columns:64px minmax(0,1fr) 44px;gap:6px;align-items:center;border-radius:10px;padding:2px}
+.rrow input{min-height:44px;padding:8px}.rrow.unsure{background:color-mix(in srgb,var(--ball) 22%,transparent)}
+.rx{min-height:44px;border:0;background:none;font-size:22px;color:var(--mut);cursor:pointer}
+.warnline{color:var(--ball);font-weight:700}
+.chk{display:flex;align-items:center;gap:10px;font-weight:600;margin:8px 0;min-height:44px}
+.chk input{width:22px;height:22px;min-height:0;flex:none}
+</style>
+<section id="v-setup" hidden>
+  <h2>Game setup</h2>
+  <p class="sub">Everything saves on this device as you go.</p>
+  <div class="teams">
+    <div class="tcard us">
+      <h3><i class="dot"></i>Your team</h3>
+      <label for="pick-us">Saved teams</label>
+      <div class="pick"><select id="pick-us" data-pick="us"></select><button class="btn" type="button" data-savet="us">Save team</button><button class="btn" type="button" data-delt="us" hidden>Delete</button></div>
+      <label for="f-team">Name</label><input id="f-team" autocomplete="off">
+      <label>Team color</label><div class="sw" id="sw-us"></div>
+      <label for="f-roster">Roster <span class="help">one per line: number then name, e.g. “12 Maya”</span></label>
+      <textarea id="f-roster" rows="9"></textarea>
+      <div class="scan"><button class="btn" type="button" data-scan="us">Scan roster from a photo</button><input type="file" accept="image/*" id="file-us" multiple hidden><p class="note" id="scanmsg-us" aria-live="polite">A screenshot, a printed roster, or a handwritten lineup card. Pick up to 3 photos.</p><div class="rev" id="rev-us" hidden></div></div>
+    </div>
+    <div class="tcard opp">
+      <h3><i class="dot"></i>Opponent</h3>
+      <label for="pick-opp">Saved teams</label>
+      <div class="pick"><select id="pick-opp" data-pick="opp"></select><button class="btn" type="button" data-savet="opp">Save team</button><button class="btn" type="button" data-delt="opp" hidden>Delete</button></div>
+      <label for="f-opp">Name</label><input id="f-opp" autocomplete="off">
+      <label>Team color</label><div class="sw" id="sw-opp"></div>
+      <label for="f-oroster">Roster <span class="help">optional. Leave blank to track them as a team.</span></label>
+      <textarea id="f-oroster" rows="9" placeholder="4 Jamie&#10;15 Kai&#10;22 Morgan"></textarea>
+      <div class="scan"><button class="btn" type="button" data-scan="opp">Scan roster from a photo</button><input type="file" accept="image/*" id="file-opp" multiple hidden><p class="note" id="scanmsg-opp" aria-live="polite">Snap their lineup card: it reads handwriting. Pick up to 3 photos.</p><div class="rev" id="rev-opp" hidden></div></div>
+    </div>
+  </div>
+  <div class="row"><button class="btn pri" id="applyRoster">Save rosters</button></div>
+
+  <h3 style="margin-top:24px">Button size</h3>
+  <p class="help" style="margin:0 0 6px">Auto fits the buttons to this screen. Go bigger for outdoor glare or easier tapping.</p>
+  <div class="seg sizes" id="sizes">
+    <button data-size="auto">Auto</button><button data-size="compact">Compact</button><button data-size="large">Large</button><button data-size="xl">Extra large</button>
+  </div>
+
+  <h3 style="margin-top:24px">Google Drive</h3>
+  <p class="help" style="margin:0">Sign in once to save game recaps to Google Docs and keep a season Google Sheet with player totals and averages, all in your own Google Drive. Touchline can only open files it makes.</p>
+  <div class="row"><button class="btn pri" id="g-in">Sign in with Google</button><button class="btn" id="g-out" hidden>Sign out</button></div>
+  <p class="note" id="g-who" aria-live="polite"></p>
+
+  <h3 style="margin-top:24px">XbotGo camera</h3>
+  <label class="chk"><input type="checkbox" id="x-on"> I'm also keeping the XbotGo scoreboard</label>
+  <p class="help" style="margin:0">Track every play here. A bar under the scoreboard shows when XbotGo's score is behind and the exact score to enter. Tap Done once it matches.</p>
+
+  <h3 style="margin-top:24px">Game format</h3>
+  <div class="two">
+    <div><label for="f-date">Date</label><input id="f-date" type="date"></div>
+    <div><label for="f-onfield">Players on the field</label><select id="f-onfield"><option value="5">5v5 futsal (4 + goalkeeper)</option><option value="7">7v7</option><option value="9">9v9</option><option value="11">11v11</option></select></div>
+    <div><label for="f-plen">Minutes per half</label><input id="f-plen" type="number" min="1" max="60" inputmode="numeric"></div>
+    <div><label for="f-otlen">Minutes per overtime period <span class="help">if needed</span></label><input id="f-otlen" type="number" min="1" max="30" inputmode="numeric"></div>
+  </div>
+  <div class="row"><button class="btn" id="newGame">Clear stats, start new game</button></div>
+  <p class="note">Halves start at 20 minutes for futsal, 25 for 7v7, 30 for 9v9 and 35 for 11v11. Leagues differ, so check yours. Overtime comes after the second half only if you tap to it.</p>
+</section>
+</main>
+
+<style>
+.toast{position:fixed;left:50%;bottom:16px;transform:translate(-50%,160%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;max-width:92vw;transition:transform .2s;z-index:9}
+.toast.on{transform:translate(-50%,0)}
+</style>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+{
+const KEY='touchline-stats.v1';
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const uid=()=>Math.random().toString(36).slice(2,9);
+const okHex=v=>/^#[0-9a-f]{6}$/i.test(v||'');
+const L={g:'Goal',son:'Shot on target',soff:'Shot off target',ast:'Assist',ck:'Corner kick',os:'Offside',sv:'Save',tk:'Tackle won',int:'Interception',f:'Foul',yc:'Yellow card',rc:'Red card',pg:'Penalty goal',px:'Penalty missed',og:'Own goal',ks:'Shootout: scored',kx:'Shootout: missed'};
+const DEF={us:'#14284b',opp:'#c8102e'};
+const PRESETS=[['Navy','#14284b'],['Royal blue','#1f4fbf'],['Light blue','#5fa8e0'],['Red','#c8102e'],['Maroon','#6d1a2c'],['Orange','#e8601c'],['Gold','#f2b705'],['Green','#00703c'],['Teal','#00808a'],['Purple','#4b2d8f'],['Black','#111111'],['Gray','#7a8794'],['White','#ffffff']];
+const SAMPLE=[[1,'Jordan'],[2,'Maya'],[4,'Ava'],[5,'Riley'],[7,'Sam'],[8,'Chris'],[9,'Taylor'],[10,'Devin'],[11,'Quinn'],[14,'Casey'],[17,'Morgan'],[21,'Reese']];
+// Players a side, with the usual US youth half length for each. Both can be changed in Setup.
+const SIZES=[5,7,9,11],HALF={5:20,7:25,9:30,11:35},OTMIN={5:5,7:10,9:10,11:10};
+const fresh=()=>{const roster=SAMPLE.map(([n,m])=>({id:uid(),num:String(n),name:m}));
+  return{v:1,team:'Eagles',opp:'Hawks',date:today(),plen:30,otlen:10,onField:9,lineups:{},start:roster.slice(0,9).map(p=>p.id),startGk:roster[0].id,el:{},run:false,at:0,colors:{...DEF},size:'auto',view:'auto',shortNames:true,xbot:{on:false,us:0,opp:0},gclient:'',gauth:null,gseason:null,gdocs:{},teams:[],roster,oppRoster:[],sample:true,events:[],period:1,notes:'',history:[],tab:'game'}};
+let S=null,canSave=true;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){canSave=false}
+S=S&&S.v===1?{...fresh(),...S}:fresh();
+for(const[k,d]of[['colors',{...DEF}],['xbot',{on:false,us:0,opp:0}],['gdocs',{}],['el',{}],['lineups',{}]])if(!S[k]||typeof S[k]!=='object')S[k]=d;
+if(!SIZES.includes(+S.onField))S.onField=+S.onField<5?5:9;
+let sel=null,pend=null,assistFor=null,mode=null,subOut=null,subIn=null;
+
+function save(){if(!canSave)return;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){canSave=false}}
+function ink(hex){const n=parseInt(hex.slice(1),16),f=x=>{x/=255;return x<=.03928?x/12.92:((x+.055)/1.055)**2.4};const l=.2126*f(n>>16&255)+.7152*f(n>>8&255)+.0722*f(n&255);return l>.179?'#111111':'#ffffff'}
+const col=side=>okHex(S.colors[side])?S.colors[side]:DEF[side];
+function applyLook(){const r=document.documentElement;for(const s of['us','opp']){r.style.setProperty('--'+s,col(s));r.style.setProperty('--'+s+'-ink',ink(col(s)))}r.dataset.size=S.size}
+
+// ---- Futsal is 5v5 with the goalkeeper as one of the five: no offside, and team fouls add up each half ----
+const futsal=()=>S.onField===5;
+const vsName=n=>n===5?'5v5 futsal':n+'v'+n;
+// Fouls count per half, and the second-half count carries into overtime. From the 6th on, each is a free kick with no wall.
+const FOULMAX=5,foulHalf=p=>p<=1?1:2;
+const teamFouls=side=>S.events.filter(e=>e.side===side&&e.t==='f'&&foulHalf(e.p)===foulHalf(S.period)).length;
+// ---- Periods and the clock: two halves, then two overtime periods and a shootout if needed ----
+const NP=()=>2,PK=()=>5;
+const perLabel=p=>p<=NP()?'H'+p:p===PK()?'PKs':'OT'+(p-NP());
+const perLong=p=>p<=2?['1st half','2nd half'][p-1]:p===PK()?'Shootout':'Overtime '+(p-2);
+const lenOf=p=>p<=2?S.plen:S.otlen;
+const offOf=p=>{let n=0;for(let i=1;i<p;i++)n+=lenOf(i);return n};
+// Seconds played in a period. A clock left running by mistake stops counting 20 minutes past full time.
+const elapsed=p=>{const b=S.el[p]||0;return S.run&&p===S.period?Math.min(b+Math.max(0,(Date.now()-S.at)/1000),Math.max(b,(lenOf(p)+20)*60)):b};
+const bank=()=>{if(S.run){S.el[S.period]=elapsed(S.period);S.at=Date.now()}};
+const mmss=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+const started=()=>S.events.length>0||S.run||Object.values(S.el).some(v=>v>0);
+function setClock(on){if(S.period===PK())return;bank();S.run=on;S.at=Date.now();if(on)mode=mode==='line'?null:mode;save();render();toast(on?'Clock running':'Clock paused at '+mmss(offOf(S.period)*60+elapsed(S.period)))}
+function nudge(sec){bank();S.el[S.period]=Math.max(0,(S.el[S.period]||0)+sec);S.at=Date.now();save();render()}
+function goPeriod(p){if(p<1||p>PK())return;bank();S.run=false;S.period=p;mode=null;sel=pend=assistFor=null;save();render()}
+const minOf=e=>{const c=e.c||0,l=lenOf(e.p);if(e.p===PK())return'PKs';if(!c&&!S.el[e.p]&&!(S.run&&S.period===e.p))return perLabel(e.p);return c>l*60?(offOf(e.p)+l)+'+'+(Math.floor((c-l*60)/60)+1)+'’':(offOf(e.p)+Math.floor(c/60)+1)+'’'};
+
+const rosterOf=side=>side==='opp'?S.oppRoster:S.roster;
+const tname=side=>side==='opp'?S.opp:S.team;
+const other=side=>side==='opp'?'us':'opp';
+const player=(side,id)=>rosterOf(side).find(p=>p.id===id);
+const who=(side,id)=>{if(id==='team')return'';const p=player(side,id);return p?(p.num?'#'+p.num+' ':'')+p.name:'Removed player'};
+function desc(e){
+  if(e.t==='sub')return tname('us')+' · Sub: '+(e.in?who('us',e.in)+' on':'')+(e.in&&e.out?', ':'')+(e.out?who('us',e.out)+' off':'');
+  if(e.t==='gk')return tname('us')+' · '+who('us',e.pid)+' in goal';
+  return tname(e.side)+(who(e.side,e.pid)?' · '+who(e.side,e.pid):'')+' · '+L[e.t];
+}
+const hasOpp=()=>S.oppRoster.length>0;
+const view=()=>!['us','opp','both'].includes(S.view)?(innerWidth>=640&&hasOpp()?'both':'us'):S.view;
+
+// ---- Who is on the field, who is in goal, and minutes: all worked out from the starting lineup, subs and the clock ----
+function lineup(){
+  const on=new Set(S.start.filter(id=>player('us',id))),secs={},sat={};let gk=on.has(S.startGk)?S.startGk:null;
+  const add=dt=>{if(dt>0)for(const p of S.roster){if(on.has(p.id)){secs[p.id]=(secs[p.id]||0)+dt;sat[p.id]=0}else sat[p.id]=(sat[p.id]||0)+dt}};
+  let total=0;const evs=S.events.map((e,i)=>({e,i})).sort((a,b)=>a.e.p-b.e.p||a.i-b.i).map(x=>x.e);
+  for(let p=1;p<PK();p++){
+    const end=elapsed(p);let last=0;
+    for(const e of evs){if(e.p!==p||!(e.t==='sub'||e.t==='gk'||(e.t==='rc'&&e.side==='us')))continue;
+      const c=Math.min(Math.max(e.c||0,last),end);add(c-last);last=c;
+      if(e.t==='sub'){if(e.out){on.delete(e.out);if(gk===e.out)gk=e.in||null}if(e.in)on.add(e.in)}
+      else if(e.t==='gk'){gk=e.pid}
+      else{on.delete(e.pid);if(gk===e.pid)gk=null}
+    }
+    add(end-last);total+=end;
+  }
+  return{on,gk,secs,sat,total};
+}
+const mins=s=>Math.round((s||0)/60);
+const sentOff=pid=>S.events.some(e=>e.side==='us'&&e.pid===pid&&e.t==='rc');
+const used=(side,id)=>S.events.some(e=>e.side===side&&(e.pid===id||e.in===id||e.out===id))||(side==='us'&&started()&&(lineup().secs[id]||0)>0);
+
+const blank=()=>({g:0,ast:0,son:0,soff:0,pg:0,px:0,og:0,sv:0,ga:0,tk:0,int:0,f:0,yc:0,rc:0,ck:0,os:0});
+const sh=s=>s.g+s.son+s.soff+s.px,sog=s=>s.g+s.son;
+function compute(){
+  const mk=side=>{const by={team:blank()};for(const p of rosterOf(side))by[p.id]=blank();return{by,tot:blank()}};
+  const R={us:mk('us'),opp:mk('opp')},per={},score={us:0,opp:0},so={us:0,opp:0,n:0};let maxP=S.period===PK()?NP():S.period;
+  for(const e of S.events){
+    if(e.t==='sub'||e.t==='gk')continue;
+    const side=e.side==='opp'?'opp':'us';
+    if(e.t==='ks'||e.t==='kx'){so.n++;if(e.t==='ks')so[side]++;continue}
+    maxP=Math.max(maxP,e.p);per[e.p]=per[e.p]||{us:0,opp:0};
+    const T=R[side],s=T.by[e.pid]||(T.by[e.pid]=blank());
+    for(const x of[s,T.tot]){if(e.t==='pg'){x.g++;x.pg++}else x[e.t]++}
+    const f=e.t==='g'||e.t==='pg'?side:e.t==='og'?other(side):null;
+    if(f){score[f]++;per[e.p][f]++;const d=R[other(f)];d.tot.ga++;const k=other(f)==='us'&&e.k?e.k:'team';(d.by[k]||(d.by[k]=blank())).ga++}
+  }
+  return{R,per,maxP,score,so,ln:lineup()};
+}
+const any=s=>!!s&&Object.values(s).some(v=>v>0);
+const outcome=c=>{const d=c.score.us-c.score.opp||c.so.us-c.so.opp;return d>0?'W':d<0?'L':'T'};
+const pkTxt=c=>c.so.n?` (${c.so.us}-${c.so.opp} on PKs)`:'';
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2200)}
+function buzz(){try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}}
+function arm(btn,fn,msg){if(btn.dataset.armed){delete btn.dataset.armed;clearTimeout(btn._t);fn();return}btn.dataset.orig=btn.textContent;btn.dataset.armed='1';btn.textContent=msg||'Tap again to confirm';btn._t=setTimeout(()=>{delete btn.dataset.armed;btn.textContent=btn.dataset.orig},4000)}
+
+function push(e){const x={id:uid(),p:S.period,c:Math.round(elapsed(S.period)),...e};S.events.push(x);return x}
+function record(side,pid,t){
+  bank();const ln=lineup(),e=push({side,pid,t});buzz();let m=desc(e);
+  if((side==='opp'&&(t==='g'||t==='pg'))||(side==='us'&&t==='og'))e.k=ln.gk||'';
+  // A shot on target that didn't go in was saved, and a save means there was a shot: log both halves of the play
+  if(t==='son'){const o=other(side),k=o==='us'&&ln.gk?ln.gk:'team';push({side:o,pid:k,t:'sv',link:e.id});m+=k==='team'?' ('+tname(o)+' save added)':' ('+who(o,k)+' save added)'}
+  if(t==='sv'){push({side:other(side),pid:'team',t:'son',link:e.id});m+=' ('+tname(other(side))+' shot added)'}
+  if(t==='yc'&&pid!=='team'&&S.events.filter(x=>x.side===side&&x.pid===pid&&x.t==='yc').length===2){push({side,pid,t:'rc',link:e.id});m+=' — second yellow, so a red card was added'}
+  // An assist logged on its own belongs to the goal just before it
+  if(t==='ast'){const g=[...S.events].reverse().find(x=>x.t==='g'&&x.side===side&&x.p===e.p&&e.c-x.c<=120);if(g&&g.pid!==pid&&!S.events.some(x=>x.of===g.id))e.of=g.id}
+  if(t==='f'&&futsal()){const n=teamFouls(side);if(n===FOULMAX)m+=` — ${n} team fouls, so the next one is a free kick with no wall`;else if(n>FOULMAX)m+=` — team foul ${n}: ${tname(other(side))} free kick, no wall`}
+  toast(m);
+  assistFor=t==='g'&&pid!=='team'&&rosterOf(side).length>1?{side,pid,goal:e.id}:null;
+  save();render();return e;
+}
+function doSub(inn,out){bank();const e=push({side:'us',t:'sub',in:inn||'',out:out||''});buzz();toast(desc(e));save();return e}
+function removeEvent(id){const x=S.events.find(e=>e.id===id);if(!x)return;S.events=S.events.filter(e=>e.id!==id&&e.link!==id&&e.of!==id&&!(x.link&&e.id===x.link));}
+
+function clockHtml(){const p=S.period;if(p===PK())return'';const s=offOf(p)*60+elapsed(p);return(S.run?'<svg viewBox="0 0 12 12"><path d="M2 1h3v10H2zM7 1h3v10H7z"/></svg>':'<svg viewBox="0 0 12 12"><path d="M2 1l9 5-9 5z"/></svg>')+'<span>'+mmss(s)+'</span>'}
+function renderClock(){const b=$('#clock');b.hidden=S.period===PK();b.innerHTML=clockHtml();b.classList.toggle('run',S.run);b.classList.toggle('over',elapsed(S.period)>=lenOf(S.period)*60);b.setAttribute('aria-label',(S.run?'Pause':'Start')+' the clock')}
+function renderBoard(c){
+  $('#usName').textContent=S.team;$('#oppName').textContent=S.opp;$('#quickLbl').textContent=S.opp+' quick buttons';
+  $('#usScore').textContent=c.score.us;$('#oppScore').textContent=c.score.opp;$('#per').textContent=perLabel(S.period);
+  for(const s of['us','opp']){const n=teamFouls(s),b=$('#'+s+'Sub');if(c.so.n||S.period===PK())b.textContent='PKs '+c.so[s];else if(futsal())b.innerHTML='Fouls '+n+(n>=FOULMAX?'<span class="bonus">Limit</span>':'');else b.textContent='Shots '+sh(c.R[s].tot)}
+  document.querySelectorAll('[data-s=os],[data-q=os]').forEach(b=>b.hidden=futsal());
+  renderClock();
+  document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===S.tab));
+  {const v=S.tab==='game'?view():'';document.querySelectorAll('[data-pickside]').forEach(b=>{b.setAttribute('aria-pressed',v===b.dataset.pickside);b.setAttribute('aria-label',tname(b.dataset.pickside)+' '+c.score[b.dataset.pickside]+": show this team's players")})}
+  ['game','box','setup'].forEach(v=>$('#v-'+v).hidden=S.tab!==v);
+  renderX(c);
+}
+const xStale=c=>S.xbot.on&&(c.score.us!==S.xbot.us||c.score.opp!==S.xbot.opp);
+function renderX(c){
+  const x=$('#xsync');if(!S.xbot.on){x.hidden=true;return}
+  const u=c.score.us,o=c.score.opp,stale=xStale(c);x.hidden=false;x.classList.toggle('stale',stale);
+  x.innerHTML=stale?`<span>Set XbotGo to ${esc(S.team)} ${u}, ${esc(S.opp)} ${o}</span><a href="https://games.xbotgo.com" target="xbotgo" rel="noopener">Open XbotGo</a><button data-xdone="1">Done</button>`:`<span>XbotGo score matches (${u}–${o})</span>`;
+}
+// Buttons show first names (plus last initial when two kids share one); box scores keep full names
+function chipName(side,p){const parts=p.name.trim().split(/\s+/),f=parts[0]||p.name;if(parts.length<2)return f;
+  const dup=rosterOf(side).some(o=>o!==p&&o.name.trim().split(/\s+/)[0].toLowerCase()===f.toLowerCase());return dup?f+' '+parts[parts.length-1][0]+'.':f}
+const short=s=>[s.g&&s.g+' G',s.ast&&s.ast+' A',s.sv&&s.sv+' SV',s.rc?'Red':s.yc&&'Yellow'].filter(Boolean).join(' · ');
+function chip(side,p,c){
+  const s=c.R[side].by[p.id]||blank(),ln=c.ln,us=side==='us',on=us&&ln.on.has(p.id),gk=us&&ln.gk===p.id;
+  const line=mode==='line',isSel=line?S.start.includes(p.id):mode==='sub'?(subOut===p.id||subIn===p.id):!!(sel&&sel.side===side&&sel.pid===p.id);
+  const cls=s.rc?'out':s.yc?'warn':'';
+  const mt=us?`<span class="mt">${gk?'<em>GK</em> ':''}<i data-min="${esc(p.id)}">${mins(ln.secs[p.id])}</i> min</span>`:'';
+  return `<button class="pl ${side} ${cls} ${isSel?'sel':''}" data-side="${side}" data-pid="${esc(p.id)}" aria-pressed="${isSel}" aria-label="${esc(tname(side))} number ${esc(p.num)} ${esc(p.name)}${gk?', goalkeeper':''}${us?(on?', on the field':', on the bench'):''}"><b>${esc(p.num)||'?'}</b><span class="nm">${esc(chipName(side,p))}</span>${mt}<span class="mt st">${short(s)||(us?'':'&nbsp;')}</span></button>`;
+}
+const teamChip=side=>{const on=!!(sel&&sel.side===side&&sel.pid==='team');return `<button class="pl tm ${side} ${on?'sel':''}" data-side="${side}" data-pid="team" aria-pressed="${on}" aria-label="${esc(tname(side))} team or not sure who"><b>Team</b><span class="mt">not sure who</span></button>`};
+function gridUs(c){
+  const pk=pend||mode?'picking':'',bySecs=(a,b)=>(c.ln.secs[a.id]||0)-(c.ln.secs[b.id]||0);
+  if(mode==='line')return `<div class="players">${S.roster.map(p=>chip('us',p,c)).join('')}</div>`;
+  const on=S.roster.filter(p=>c.ln.on.has(p.id)),off=S.roster.filter(p=>!c.ln.on.has(p.id));if(mode==='sub'){off.sort(bySecs);on.sort((a,b)=>bySecs(b,a))}
+  return `<div class="gh us"><i class="dot"></i>On the field <span class="help">${on.length}${on.length===S.onField?'':' of '+S.onField}</span></div><div class="players ${pk}">${on.map(p=>chip('us',p,c)).join('')}${mode?'':teamChip('us')}</div>`
+   +(mode!=='sub'?'':`<div class="gh">Bench${mode==='sub'?' <span class="help">fewest minutes first</span>':''}</div><div class="players bench ${mode==='sub'?pk:''}">${off.map(p=>chip('us',p,c)).join('')||'<p class="note">Nobody on the bench.</p>'}</div>`);
+}
+// The bench sits under the stat buttons during play and moves up next to the field for a sub
+function renderBench(c,v){const b=$('#benchbox'),off=S.roster.filter(p=>!c.ln.on.has(p.id));b.hidden=v==='opp'||!!mode;if(!b.hidden)b.innerHTML=`<div class="gh us"><i class="dot"></i>Bench <span class="help">${off.length}</span></div><div class="players bench">${off.map(p=>chip('us',p,c)).join('')||'<p class="note">Nobody on the bench.</p>'}</div>`}
+function renderGame(c){
+  const v=view(),sides=v==='both'?['us','opp']:[v],pk=S.period===PK(),pre=!started();
+  $('#fmt').hidden=!pre;
+  if(pre)$('#fmt').innerHTML=SIZES.map(n=>`<button data-vs="${n}" aria-pressed="${S.onField===n}">${n}v${n}${n===5?'<small>futsal</small>':''}</button>`).join('');
+  $('#seg').innerHTML=[['us',S.team],['opp',S.opp],['both','Both teams']].map(([k,l])=>`<button data-view="${k}" aria-pressed="${v===k}" class="${k==='both'?'':k}">${k==='both'?'':'<i class="dot"></i>'}${esc(l)}</button>`).join('');
+  renderBench(c,v);{const m=$('#vmsg');if(!pre&&m.textContent===VHINT)m.textContent='';m.hidden=!pre&&!m.textContent}
+  const act=$('#acts');act.hidden=v==='opp'||pk;
+  act.innerHTML=mode?`<button class="btn pri" data-mode="">Done</button>${mode==='sub'&&subOut?'<button class="btn" data-subnone="in">Nobody on</button>':''}${mode==='sub'&&subIn?'<button class="btn" data-subnone="out">Nobody off</button>':''}`
+    :pre?`<button class="btn" data-mode="line">Starting lineup</button><button class="btn" data-mode="gk">Choose keeper</button>`
+    :`<button class="btn" data-mode="sub">Substitution</button><button class="btn" data-mode="gk">Change keeper</button>`;
+  $('#clockrow').hidden=pre||pk;
+  $('#grids').innerHTML=sides.map(side=>side==='us'?(v==='both'?`<div class="gh us"><i class="dot"></i>${esc(S.team)}</div>`:'')+gridUs(c)
+    :`<div class="gh opp"><i class="dot"></i>${esc(S.opp)}</div><div class="players ${pend?'picking':''}">${S.oppRoster.map(p=>chip('opp',p,c)).join('')}${teamChip('opp')}</div>`+(hasOpp()?'':`<p class="note">Stats here go to ${esc(S.opp)} as a team. Add their players in Setup to track them by name.</p>`)).join('');
+  document.querySelectorAll('.stats').forEach(x=>x.hidden=pk);$('#shoot').hidden=!pk;$('#quick').hidden=pk||v!=='us';
+  if(pk)$('#shoot').innerHTML=['us','opp'].map(s=>`<div class="grp ${s}"><h3><i class="dot"></i>${esc(tname(s))} shootout: ${c.so[s]}</h3><div class="keys two-k"><button class="k mk" data-ko="ks" data-koside="${s}">Scored</button><button class="k ms" data-ko="kx" data-koside="${s}">Missed</button></div></div>`).join('')+'<p class="note">Tap a player first to log who took it. Shootout kicks don’t count as goals in player stats.</p>';
+  const selName=sel?(who(sel.side,sel.pid)||'Team')+' ('+tname(sel.side)+')':'';
+  $('#hint').textContent=mode==='line'?`Tap everyone who starts: ${S.start.length} of ${S.onField} picked`:mode==='gk'?'Tap the player in goal':mode==='sub'?(subOut?who('us',subOut)+' coming off. Now tap who goes on':subIn?who('us',subIn)+' going on. Now tap who comes off':'Tap who comes off and who goes on, in any order'):pend?'Now tap the player for: '+L[pend].toLowerCase():sel?selName+' selected. Now tap a stat':pre?`Two ${S.plen}-minute halves. Set your ${futsal()?'5 starters, goalkeeper included':S.onField+' starters'}, then start the clock.`:'Tap a player, then a stat.';
+  document.querySelectorAll('[data-s]').forEach(b=>b.classList.toggle('pend',b.dataset.s===pend));
+  $('#sampleNote').hidden=!S.sample;
+  $('#saveNote').textContent=canSave?'':'This browser is not saving. Copy the box score before you close it.';
+  const a=$('#assist');a.hidden=!assistFor;
+  if(assistFor){const sd=assistFor.side;let l=rosterOf(sd).filter(p=>p.id!==assistFor.pid);if(sd==='us')l=[...l.filter(p=>c.ln.on.has(p.id)),...l.filter(p=>!c.ln.on.has(p.id))];
+    a.innerHTML=`<p>Assist on ${esc(who(sd,assistFor.pid))}'s goal?</p><div class="chips">${l.map(p=>`<button data-a="${esc(p.id)}">#${esc(p.num)} ${esc(chipName(sd,p))}</button>`).join('')}<button class="skip" data-a="none">No assist</button></div>`}
+  $('#log').innerHTML=S.events.slice(-14).reverse().map(e=>`<li class="${e.side==='opp'?'opp':'us'}"><span class="p">${minOf(e)}</span><i class="dot"></i><span>${esc(desc(e))}${e.link?' (added)':''}</span><button data-del="${e.id}" aria-label="Remove this play">Remove</button></li>`).join('')||'<li><span class="note">No plays yet. Kick off!</span></li>';
+}
+
+const cols=['MIN','G','A','SH','SOG','SV','GA','TKL','INT','FC','YC','RC'];
+const vals=(s,m)=>[m,s.g,s.ast,sh(s),sog(s),s.sv,s.ga,s.tk,s.int,s.f,s.yc,s.rc];
+const okDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'');
+const dateOf=d=>{const[y,m,dd]=(okDate(d)?d:today()).split('-').map(Number);return new Date(y,m-1,dd)};
+const fmtDate=d=>dateOf(d).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
+const showOppTable=c=>hasOpp();
+const minFor=(c,side,id)=>side==='us'&&c.ln.total>0?mins(c.ln.secs[id]):'–';
+function leaders(c,side){
+  const ps=rosterOf(side).map(p=>({p,s:c.R[side].by[p.id]})).filter(x=>x.s);
+  const top=(f,l1,l2)=>{const best=ps.reduce((a,x)=>f(x.s)>(a?f(a.s):0)?x:a,null);if(!best)return null;const n=f(best.s);return`${who(side,best.p.id)} ${n} ${n===1?l1:l2}`};
+  return[top(s=>s.g,'goal','goals'),top(s=>s.ast,'assist','assists'),top(s=>s.sv,'save','saves'),top(s=>s.tk+s.int,'ball won','balls won')].filter(Boolean);
+}
+const CMP=[['Goals',(t,c,s)=>c.score[s]],['Shots',t=>sh(t)],['On target',t=>sog(t)],['Saves',t=>t.sv],['Corner kicks',t=>t.ck],['Offsides',t=>t.os],['Tackles won',t=>t.tk],['Interceptions',t=>t.int],['Fouls',t=>t.f],['Yellow cards',t=>t.yc],['Red cards',t=>t.rc]];
+const cmpRows=()=>CMP.filter(([k])=>!(futsal()&&k==='Offsides'));
+const pl=(n,a,b)=>n+' '+(n===1?a:b||a+'s');
+function statLine(s,m){
+  const a=[];if(typeof m==='number')a.push(m+' min');
+  if(s.g)a.push(pl(s.g,'goal'));if(s.ast)a.push(pl(s.ast,'assist'));if(sh(s))a.push(`${pl(sh(s),'shot')} (${sog(s)} on target)`);
+  if(s.sv)a.push(pl(s.sv,'save'));if(s.ga)a.push(s.ga+' allowed');if(s.tk)a.push(pl(s.tk,'tackle'));if(s.int)a.push(pl(s.int,'interception'));
+  if(s.f)a.push(pl(s.f,'foul'));if(s.og)a.push(pl(s.og,'own goal'));if(s.ck)a.push(pl(s.ck,'corner'));if(s.os)a.push(pl(s.os,'offside'));if(s.yc)a.push(pl(s.yc,'yellow'));if(s.rc)a.push(pl(s.rc,'red'));
+  return a.join(' · ');
+}
+const teamLine=t=>`${pl(sh(t),'shot')} (${sog(t)} on target) · ${pl(t.sv,'save')} · ${pl(t.ck,'corner')} · ${pl(t.f,'foul')}`;
+function goalList(c){
+  return S.events.filter(e=>['g','pg','og'].includes(e.t)).sort((a,b)=>a.p-b.p||a.c-b.c).map(e=>{const as=S.events.find(x=>x.of===e.id);
+    return{side:e.t==='og'?other(e.side):e.side,txt:`${minOf(e)} ${who(e.side,e.pid)||tname(e.side)}${e.t==='pg'?' (penalty)':e.t==='og'?' (own goal)':''}${as?` (assist: ${who(as.side,as.pid)})`:''}`}});
+}
+function header(c){
+  const ps=[];for(let p=1;p<=c.maxP;p++){const x=c.per[p]||{us:0,opp:0};ps.push(perLabel(p)+' '+x.us+'-'+x.opp)}
+  return[`${S.team} ${c.score.us}, ${S.opp} ${c.score.opp}${pkTxt(c)}`,fmtDate(S.date),'By period: '+ps.join(', ')];
+}
+function goalsText(c){const g=goalList(c),out=[];for(const s of['us','opp']){const x=g.filter(y=>y.side===s);if(x.length)out.push(`${tname(s)} goals: `+x.map(y=>y.txt).join(', '))}return out}
+function sideText(c,side){
+  const T=c.R[side],out=[tname(side).toUpperCase()],none=[];
+  for(const p of rosterOf(side)){const s=T.by[p.id],m=minFor(c,side,p.id);if(any(s)||m>0)out.push(`${who(side,p.id)}: ${statLine(s,m)}`);else none.push(who(side,p.id))}
+  if(any(T.by.team))out.push('Team (not sure who): '+statLine(T.by.team));
+  out.push('Team totals: '+teamLine(T.tot));
+  if(none.length)out.push((c.ln.total&&side==='us'?'Did not play: ':'No stats logged: ')+none.join(', '));
+  return out;
+}
+function boxText(c){
+  const out=[...header(c),...goalsText(c),'',...sideText(c,'us'),''];
+  if(showOppTable(c))out.push(...sideText(c,'opp'));else out.push(`${S.opp}: ${teamLine(c.R.opp.tot)}`);
+  if(S.notes.trim())out.push('','Notes: '+S.notes.trim());
+  return out.join('\n');
+}
+function recapText(c){
+  const out=[...header(c),...goalsText(c),'',S.team+': '+teamLine(c.R.us.tot),S.opp+': '+teamLine(c.R.opp.tot)],ld=leaders(c,'us');
+  if(ld.length)out.push('Leaders: '+ld.join(', '));
+  if(S.notes.trim())out.push('','Notes: '+S.notes.trim());
+  return out.join('\n');
+}
+function boxCsv(c){
+  const q=v=>/[",\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':String(v);
+  const rows=[['Game',S.team+' vs '+S.opp,S.date,'Final',c.score.us+' to '+c.score.opp+pkTxt(c)]];
+  for(const side of showOppTable(c)?['us','opp']:['us']){
+    const T=c.R[side];rows.push([],[tname(side)],['#','Player',...cols]);
+    for(const p of rosterOf(side))rows.push([p.num,p.name,...vals(T.by[p.id]||blank(),minFor(c,side,p.id))]);
+    if(any(T.by.team))rows.push(['','Team',...vals(T.by.team,'')]);
+    rows.push(['','TOTAL',...vals(T.tot,'')]);
+  }
+  rows.push([],['Team comparison',S.team,S.opp],...cmpRows().map(([k,f])=>[k,f(c.R.us.tot,c,'us'),f(c.R.opp.tot,c,'opp')]));
+  return rows.map(r=>r.map(q).join(',')).join('\n');
+}
+function ptable(c,side){
+  const T=c.R[side];
+  const row=(n,name,s,m,cls)=>`<tr class="${cls}"><td>${esc(n)}</td><td class="nm">${esc(name)}</td>${vals(s,m).map((v,i)=>`<td class="${i===1?'pts':''}">${v}</td>`).join('')}</tr>`;
+  const ld=leaders(c,side);
+  return `<h3 class="th ${side}"><i class="dot"></i>${esc(tname(side))}</h3><div class="scroll"><table class="bx"><tr><th>#</th><th>Player</th>${cols.map(x=>`<th>${x}</th>`).join('')}</tr>`
+    +rosterOf(side).map(p=>{const s=T.by[p.id]||blank(),m=minFor(c,side,p.id);return row(p.num,p.name+(side==='us'&&c.ln.gk===p.id?' (GK)':''),s,m,any(s)||m>0?'':'dim')}).join('')
+    +(any(T.by.team)?row('','Team / unsure',T.by.team,'',''):'')+row('','Total',T.tot,'','tot')+'</table></div>'
+    +(ld.length?`<p class="lead"><b>Leaders:</b> ${esc(ld.join(' · '))}</p>`:'');
+}
+function timeBars(c){
+  if(!c.ln.total)return'<p class="note">Run the clock during the game and everyone’s minutes add up here.</p>';
+  return S.roster.slice().sort((a,b)=>(c.ln.secs[b.id]||0)-(c.ln.secs[a.id]||0)).map(p=>{const s=c.ln.secs[p.id]||0,k=Math.round(s/c.ln.total*100);return`<div class="bar us"><span>${esc(who('us',p.id))}</span><i><u style="width:${k}%"></u></i><b>${mins(s)} min · ${k}%</b></div>`}).join('');
+}
+function seasonHtml(){
+  const key=S.team.trim().toLowerCase(),gs=S.history.filter(g=>g.payload&&g.team.trim().toLowerCase()===key);if(!gs.length)return'';
+  const by={},rec={W:0,L:0,T:0};
+  for(const g of gs){rec[g.payload.game.Result]++;for(const r of g.payload.players){if(r.Side!=='Our team'||(!r['#']&&/^Team \(/.test(r.Player)))continue;const k=r.Player.toLowerCase(),x=by[k]||(by[k]={num:r['#'],name:r.Player,gp:0,MIN:0,G:0,A:0,SH:0,SV:0,GA:0});if(+r.MIN>0||cols.slice(1).some(z=>+r[z]>0))x.gp++;for(const z of['MIN','G','A','SH','SV','GA'])x[z]+=+r[z]||0}}
+  return `<h3 class="th us"><i class="dot"></i>${esc(S.team)} season: ${rec.W}-${rec.L}-${rec.T}</h3><p class="note">Wins, losses, ties. Adds up ${pl(gs.length,'saved game')} on this phone.</p><div class="scroll"><table class="bx"><tr><th>#</th><th>Player</th>${['GP','MIN','G','A','SH','SV','GA'].map(x=>`<th>${x}</th>`).join('')}</tr>${Object.values(by).sort((a,b)=>b.G-a.G||b.A-a.A||b.MIN-a.MIN).map(x=>`<tr><td>${esc(x.num)}</td><td class="nm">${esc(x.name)}</td>${[x.gp,x.MIN,x.G,x.A,x.SH,x.SV,x.GA].map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')}</table></div>`;
+}
+function renderBox(c){
+  const u=c.score.us,o=c.score.opp,r=outcome(c);
+  $('#boxTitle').textContent=`${S.team} ${u}, ${S.opp} ${o}`;
+  $('#boxSub').textContent=fmtDate(S.date)+' · '+(r==='W'?S.team+' lead':r==='L'?S.opp+' lead':'Tied')+(c.so.n?pkTxt(c):' through '+perLabel(S.period));
+  let h='<tr><th>Team</th>',ru=`<tr><td><i class="dot us"></i> ${esc(S.team)}</td>`,ro=`<tr><td><i class="dot opp"></i> ${esc(S.opp)}</td>`;
+  for(let p=1;p<=c.maxP;p++){const x=c.per[p]||{us:0,opp:0};h+=`<th>${perLabel(p)}</th>`;ru+=`<td>${x.us}</td>`;ro+=`<td>${x.opp}</td>`}
+  $('#perTable').innerHTML=h+'<th>Final</th></tr>'+ru+`<td class="pts">${u}</td></tr>`+ro+`<td class="pts">${o}</td></tr>`;
+  const g=goalList(c);$('#goals').innerHTML=g.map(x=>`<li class="${x.side}"><i class="dot"></i>${esc(x.txt)}</li>`).join('')||'<li class="note">No goals yet.</li>';
+  $('#cmp').innerHTML=`<tr><th></th><th><i class="dot us"></i> ${esc(S.team)}</th><th><i class="dot opp"></i> ${esc(S.opp)}</th></tr>`+cmpRows().map(([k,f])=>`<tr><td>${k}</td><td>${f(c.R.us.tot,c,'us')}</td><td>${f(c.R.opp.tot,c,'opp')}</td></tr>`).join('');
+  $('#ptables').innerHTML=ptable(c,'us')+(showOppTable(c)?ptable(c,'opp'):'');$('#bars').innerHTML=timeBars(c);$('#season').innerHTML=seasonHtml();
+  $('#sendSheet').hidden=!exportOn();$('#sendDoc').hidden=!exportOn();
+  $('#plain').textContent=boxText(c);
+  if(document.activeElement!==$('#notes'))$('#notes').value=S.notes;
+  $('#hist').innerHTML=S.history.map(g=>`<li><span><b>${esc(g.team)} ${esc(g.us)}, ${esc(g.opp)} ${esc(g.them)}</b> · ${esc(fmtDate(g.date))}</span><button class="btn" data-hc="${esc(g.id)}">Copy</button>${g.payload&&exportOn()?(g.sent?'<span class="note">In Sheet</span>':`<button class="btn" data-hs="${esc(g.id)}">Send to Sheet</button>`):''}<button class="btn" data-hd="${esc(g.id)}">Delete</button></li>`).join('')||'<li class="note">Games you end and save show up here.</li>';
+}
+function renderSwatches(){
+  for(const side of['us','opp']){
+    const cur=col(side).toLowerCase();
+    $('#sw-'+side).innerHTML=PRESETS.map(([n,h])=>`<button data-col="${h}" data-cside="${side}" style="--v:${h}" aria-label="${n}" title="${n}" aria-pressed="${cur===h}"></button>`).join('')+`<input type="color" id="c-${side}" value="${cur}" aria-label="Custom ${side==='us'?'team':'opponent'} color">`;
+  }
+  document.querySelectorAll('#sizes [data-size]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.size===S.size));
+}
+function fillSetup(){
+  $('#f-team').value=S.team;$('#f-opp').value=S.opp;$('#f-date').value=S.date;$('#f-plen').value=S.plen;$('#f-otlen').value=S.otlen;$('#f-onfield').value=String(S.onField);
+  for(const[id,l]of[['#f-roster',S.roster],['#f-oroster',S.oppRoster]])$(id).value=l.map(p=>(p.num?p.num+' ':'')+p.name).join('\n');
+  renderSwatches();renderPickers();renderGoogle();$('#x-on').checked=!!S.xbot.on;
+}
+function render(){applyLook();const c=compute();renderBoard(c);if(S.tab==='game')renderGame(c);if(S.tab==='box')renderBox(c)}
+setInterval(()=>{if(!S.run)return;renderClock();if(S.tab==='game'){const l=lineup();document.querySelectorAll('[data-min]').forEach(x=>{const m=String(mins(l.secs[x.dataset.min]));if(x.textContent!==m)x.textContent=m})}},1000);
+async function copy(text,what){
+  try{await navigator.clipboard.writeText(text);toast(what+' copied — paste it into a text or email')}
+  catch(e){$('#plainWrap').open=true;$('#plain').textContent=text;const r=document.createRange();r.selectNodeContents($('#plain'));const s=getSelection();s.removeAllRanges();s.addRange(r);toast('Copy was blocked — the text is selected below')}
+}
+function tidyPaste(text){
+  const L=String(text).split('\n').map(x=>x.trim()).filter(Boolean),isNum=x=>/^#?\d{1,3}$/.test(x),isName=x=>/[A-Za-z]/.test(x)&&!/^#?\d/.test(x);
+  const k=L.findIndex(x=>!isNum(x));
+  // block of numbers followed by the same count of names
+  if(k>=2&&L.length===2*k&&L.slice(k).every(isName))return L.slice(0,k).map((n,i)=>n.replace('#','')+' '+L[k+i]).join('\n');
+  // number on one line, name on the next
+  const out=[];for(let i=0;i<L.length;i++){if(isNum(L[i])&&L[i+1]&&isName(L[i+1])){out.push(L[i].replace('#','')+' '+L[i+1]);i++}else out.push(L[i])}
+  return out.join('\n');
+}
+function parseRoster(text,old,side,byName){
+  text=tidyPaste(text);
+  const next=[];
+  for(const ln of text.split('\n').map(s=>s.trim()).filter(Boolean)){
+    const m=ln.match(/^#?(\d{1,3})\s*[-.,:)]?\s*(.*)$/);const num=m?m[1]:'';const name=(m?m[2]:ln).trim()||'Player';
+    // Same name = same kid (keeps their stats). Matching by number is only for edits within one team.
+    const prev=old.find(p=>p.name.toLowerCase()===name.toLowerCase()&&!next.includes(p))||(byName||!num?null:old.find(p=>p.num===num&&!next.includes(p)));
+    next.push(prev?Object.assign(prev,{num,name}):{id:uid(),num,name});
+  }
+  const kept=old.filter(p=>!next.includes(p)&&used(side,p.id));
+  return{list:[...next,...kept].sort((a,b)=>(parseInt(a.num,10)||999)-(parseInt(b.num,10)||999)),kept:kept.length,count:next.length};
+}
+
+// Keep the starting lineup sensible when the roster changes before kickoff
+function fixStart(reset){
+  S.start=S.start.filter(id=>player('us',id));if(S.start.length>S.onField&&!started())S.start=S.start.slice(0,S.onField);
+  if(!started()&&(reset||!S.start.length))S.start=S.roster.slice(0,S.onField).map(p=>p.id);
+  if(!S.start.includes(S.startGk))S.startGk=S.start[0]||'';
+}
+// Switch between 7v7, 9v9 and 11v11. Each size remembers its own starters and keeper.
+function setSize(n){
+  if(!SIZES.includes(n)||n===S.onField)return;
+  if(!started())S.lineups[S.onField]={start:S.start.slice(),gk:S.startGk};
+  if(S.plen===HALF[S.onField]&&!started())S.plen=HALF[n];
+  if(S.otlen===OTMIN[S.onField]&&!started())S.otlen=OTMIN[n];
+  S.onField=n;mode=null;sel=pend=null;
+  if(!started()){const l=S.lineups[n],keep=l?l.start.filter(id=>player('us',id)):[];
+    if(keep.length){S.start=keep;S.startGk=l.gk;fixGk()}
+    // First time at this size: keep the starters already picked, then fill from the roster
+    else{const rest=S.roster.map(p=>p.id).filter(id=>!S.start.includes(id)),gk=S.startGk;S.start=[...new Set([gk,...S.start,...rest])].filter(id=>player('us',id)).slice(0,n);fixGk()}}
+  save();render();toast(`${vsName(n)}, two ${S.plen}-minute halves`);
+}
+function tapPlayer(pid){
+  if(mode==='line'){if(S.start.includes(pid))S.start=S.start.filter(x=>x!==pid);else if(S.start.length>=S.onField){toast(S.onField+' are already picked. Tap one to take them out first.');return}else S.start.push(pid);fixGk();save();render();return}
+  const ln=lineup();
+  if(mode==='gk'){
+    if(!started())S.startGk=pid;else if(ln.gk!==pid){bank();push({side:'us',pid,t:'gk'});buzz()}
+    mode=null;save();render();toast(who('us',pid)+' is in goal');return}
+  if(mode==='sub'){
+    const on=ln.on.has(pid);
+    if(!on&&sentOff(pid)){toast(who('us',pid)+' was sent off');return}
+    if(on)subOut=subOut===pid?null:pid;else subIn=subIn===pid?null:pid;
+    if(subOut&&subIn){doSub(subIn,subOut);subOut=subIn=null}
+    render()}
+}
+function fixGk(){if(!S.start.includes(S.startGk))S.startGk=S.start[0]||''}
+
+document.addEventListener('click',ev=>{
+  const b=ev.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.tab){S.tab=d.tab;save();render();if(d.tab==='setup')fillSetup();scrollTo(0,0);return}
+  if(d.pickside){const side=d.pickside==='opp'?'opp':'us';S.view=(S.tab==='game'&&view()===side)?'both':side;S.tab='game';sel=null;mode=null;save();render();return}
+  if(d.vs){setSize(+d.vs);return}
+  if(d.mode!==undefined){mode=d.mode||null;subOut=subIn=null;sel=pend=assistFor=null;render();return}
+  if(d.subnone){if(d.subnone==='in'&&subOut)doSub('',subOut);if(d.subnone==='out'&&subIn)doSub(subIn,'');subOut=subIn=null;render();return}
+  if(d.nudge){nudge(+d.nudge);return}
+  if(d.hs){sendHistory(d.hs,false);return}
+  if(d.xdone){const c=compute();S.xbot.us=c.score.us;S.xbot.opp=c.score.opp;save();render();toast('XbotGo marked up to date');return}
+  if(d.savet){$('#applyRoster').click();saveTeam(d.savet==='opp'?'opp':'us');return}
+  if(d.delt){const side=d.delt==='opp'?'opp':'us',t=findTeam(tname(side));if(t)arm(b,()=>{S.teams=S.teams.filter(x=>x!==t);save();renderPickers();toast('Removed '+t.name+' from saved teams')},'Tap to delete');return}
+  if(d.scan){const f=$('#file-'+(d.scan==='opp'?'opp':'us'));f.value='';f.click();return}
+  if(d.rpick!==undefined&&d.rside){const sc=scans[d.rside];if(sc){sc.pick=+d.rpick;showReview(d.rside)}return}
+  if(d.rdel!==undefined&&d.rside){const sc=scans[d.rside];if(sc){sc.teams[sc.pick].players.splice(+d.rdel,1);showReview(d.rside)}return}
+  if(d.rev){const side=d.rside==='opp'?'opp':'us';if(d.rev==='cancel'){scans[side]=null;showReview(side)}else useScan(side,d.rev);return}
+  if(d.view){S.view=d.view;sel=null;mode=null;save();render();return}
+  if(d.ko){const s=d.koside==='opp'?'opp':'us',pid=sel&&sel.side===s?sel.pid:'team';sel=null;record(s,pid,d.ko);return}
+  if(d.pid){const side=d.side==='opp'?'opp':'us';
+    if(mode){if(side==='us'&&d.pid!=='team')tapPlayer(d.pid);return}
+    if(pend){const t=pend;pend=null;sel=null;record(side,d.pid,t)}
+    else{sel=(sel&&sel.side===side&&sel.pid===d.pid)?null:{side,pid:d.pid};assistFor=null;render()}return}
+  if(d.s){mode=null;
+    if(sel){const s=sel;sel=null;record(s.side,s.pid,d.s);return}
+    // Saves go straight to the keeper and corners to the team, so they take one tap
+    const v=view()==='opp'?'opp':'us';
+    if(d.s==='ck'){pend=null;record(v,'team','ck');return}
+    if(d.s==='sv'&&v==='us'){const k=lineup().gk;if(k){pend=null;record('us',k,'sv');return}}
+    assistFor=null;pend=pend===d.s?null:d.s;render();return}
+  if(d.q){pend=null;sel=null;mode=null;record('opp','team',d.q);return}
+  if(d.a){if(d.a!=='none'&&assistFor){const g=S.events.find(e=>e.id===assistFor.goal),e=push({side:assistFor.side,pid:d.a,t:'ast',of:assistFor.goal});if(g){e.p=g.p;e.c=g.c}toast(desc(e));buzz();save()}assistFor=null;render();return}
+  if(d.del){arm(b,()=>{removeEvent(d.del);assistFor=null;save();render();toast('Play removed')},'Remove?');return}
+  if(d.hc){const g=S.history.find(x=>x.id===d.hc);if(g)copy(g.text,'Box score');return}
+  if(d.hd){arm(b,()=>{S.history=S.history.filter(x=>x.id!==d.hd);save();render()},'Delete?');return}
+  if(d.col&&okHex(d.col)){S.colors[d.cside==='opp'?'opp':'us']=d.col;save();render();renderSwatches();return}
+  if(d.size){S.size=['auto','compact','large','xl'].includes(d.size)?d.size:'auto';save();render();renderSwatches();return}
+});
+document.addEventListener('input',ev=>{const m=ev.target.id&&ev.target.id.match(/^c-(us|opp)$/);if(m&&okHex(ev.target.value)){S.colors[m[1]]=ev.target.value.toLowerCase();save();applyLook();document.querySelectorAll(`[data-cside=${m[1]}]`).forEach(x=>x.setAttribute('aria-pressed','false'))}});
+$('#clock').onclick=()=>setClock(!S.run);
+$('#perPrev').onclick=()=>goPeriod(S.period-1);
+$('#perNext').onclick=()=>{if(S.period>=PK())return;goPeriod(S.period+1);const c=compute();toast(xStale(c)?'Break: set XbotGo to '+c.score.us+'–'+c.score.opp:S.period===PK()?'Penalty shootout':perLong(S.period)+(S.period>2?' ('+S.otlen+' min)':'')+'. Make your subs, then start the clock')};
+$('#undo').onclick=()=>{let e=S.events[S.events.length-1];if(!e){toast('Nothing to undo');return}if(e.link)e=S.events.find(x=>x.id===e.link)||e;removeEvent(e.id);assistFor=null;save();render();toast('Undid: '+desc(e))};
+$('#notes').oninput=e=>{S.notes=e.target.value;save();$('#plain').textContent=boxText(compute())};
+$('#copyText').onclick=()=>copy(boxText(compute()),'Box score');
+$('#copyRecap').onclick=()=>copy(recapText(compute()),'Recap');
+$('#copyCsv').onclick=()=>copy(boxCsv(compute()),'CSV');
+function reset(){S.events=[];S.period=1;S.el={};S.run=false;S.notes='';S.xbot.us=0;S.xbot.opp=0;sel=pend=assistFor=mode=subOut=subIn=null;fixStart()}
+$('#endGame').onclick=ev=>arm(ev.currentTarget,()=>{
+  bank();S.run=false;const c=compute(),entry={id:uid(),date:S.date,team:S.team,opp:S.opp,us:c.score.us,them:c.score.opp,text:boxText(c),csv:boxCsv(c),payload:buildPayload(c),sent:false};S.history.unshift(entry);
+  S.history=S.history.slice(0,60);if(gUse()&&(gToken()||gKept()))sendHistory(entry.id,true);
+  reset();S.date=today();save();render();toast('Game saved. Ready for the next one.')
+},'Tap again to end and save');
+$('#newGame').onclick=ev=>arm(ev.currentTarget,()=>{reset();save();render();toast('Stats cleared')},'Tap again to clear all stats');
+const bind=(id,key,num)=>$(id).addEventListener('input',e=>{let v=e.target.value;if(num){v=parseInt(v,10);if(!(v>0))return}bank();S[key]=v;save();render()});
+bind('#f-team','team');bind('#f-opp','opp');bind('#f-date','date');bind('#f-plen','plen',true);bind('#f-otlen','otlen',true);
+$('#f-onfield').addEventListener('change',e=>{setSize(+e.target.value);$('#f-plen').value=S.plen;$('#f-otlen').value=S.otlen});
+$('#applyRoster').onclick=()=>{
+  const wasSample=S.sample,a=parseRoster($('#f-roster').value,S.roster,'us'),b=parseRoster($('#f-oroster').value,S.oppRoster,'opp');
+  const same=a.list.length===S.roster.length&&a.list.every(p=>S.roster.includes(p));
+  S.roster=a.list;S.oppRoster=b.list;if(!same)S.sample=false;fixStart(wasSample&&!same);sel=null;save();fillSetup();render();
+  toast(`Saved: ${a.count} ${S.team} players`+(b.count?`, ${b.count} ${S.opp} players`:'')+(a.kept+b.kept?` (kept ${a.kept+b.kept} with stats)`:''));
+};
+// ---- Voice entry: iPhone keyboard dictation (works with no signal), typing, or the Speak button ----
+const VHINT='Tap the box, then the mic on your keyboard, and call it: “7 goal assist 10”, “opponent shot wide”, “sub 9 for 4”, “undo”.';
+const NUMW={zero:0,oh:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90};
+function vNorm(s){
+  const t=String(s).toLowerCase().replace(/[’']/g,'').replace(/#\s*/g,' ').replace(/[^a-z0-9 ]/g,' ').trim().split(/\s+/),out=[];
+  for(let i=0;i<t.length;i++){const w=t[i];if(w in NUMW){let n=NUMW[w];if(n>=20&&n%10===0&&t[i+1] in NUMW&&NUMW[t[i+1]]>0&&NUMW[t[i+1]]<10)n+=NUMW[t[++i]];out.push(String(n))}else if(w!=='number')out.push(w)}
+  return ' '+out.join(' ')+' ';
+}
+function vPeople(){
+  const L=[];
+  for(const side of['us','opp'])for(const p of rosterOf(side)){
+    const parts=p.name.toLowerCase().replace(/[^a-z ]/g,'').split(/\s+/).filter(Boolean);
+    const keys=[parts.join(' ')];if(parts[0])keys.push(parts[0]);if(parts.length>1)keys.push(parts[parts.length-1]);
+    L.push({side,p,keys:[...new Set(keys)].filter(k=>k.length>1)});
+  }
+  // a first or last name shared by two kids only matches with the full name
+  const count={};for(const x of L)for(const k of x.keys)count[k]=(count[k]||0)+1;
+  for(const x of L)x.keys=x.keys.filter((k,i)=>i===0||count[k]===1);
+  return L;
+}
+function vByNum(num,side){
+  for(const sd of side?[side]:['us','opp']){const p=rosterOf(sd).find(q=>q.num===num);if(p)return{side:sd,p}}
+  return null;
+}
+// Everyone named in the phrase, in the order they were said
+function vMentions(s,side){
+  const hits=[];
+  for(const x of vPeople()){if(side&&x.side!==side)continue;let b=-1,n=0;for(const k of x.keys){const i=s.indexOf(' '+k+' ');if(i>=0&&k.length>n){b=i;n=k.length}}if(b>=0)hits.push({i:b,side:x.side,p:x.p})}
+  for(const m of s.matchAll(/ (?=(\d{1,2}) )/g)){const f=vByNum(m[1],side);hits.push(f?{i:m.index,...f}:{i:m.index,bad:m[1]})}
+  return hits.sort((a,b)=>a.i-b.i);
+}
+const VT=[['og',/ own goal /],['px',/ (missed (the )?(penalty|pk)|(penalty|pk) (missed|miss|saved|wide|over)) /],['pg',/ (penalty|pk) (goal|scored|scores|good|made)|(goal|scored|scores|made)( on| from)?( the| a)? (penalty|pk) /],['rc',/ red( card)? /],['yc',/ (yellow( card)?|booked|caution(ed)?) /],['ck',/ corners?( kick)? /],['os',/ off ?sides? /],['son',/ (shot|shoots|shots?) (is |was )?(saved|blocked by the keeper)|(shot )?on (target|goal|frame) /],['sv',/ (save|saves|saved|stop|stopped it) /],['soff',/ (wide|over the bar|over|off target|missed|misses|miss|off the post|post|crossbar) /],['int',/ (interception|intercepts|intercepted|picked off) /],['tk',/ (tackle|tackles|tackled|won the ball|wins the ball|steal|stole) /],['f',/ (foul|fouls|fouled|handball) /],['g',/ (goal|goals|scored|scores|score) /],['son',/ (shot|shoots) /]];
+function vParse(raw){
+  let s=vNorm(raw);
+  if(/ (undo|scratch that|cancel that|delete that|take that back) /.test(s))return{undo:true};
+  if(/ (start|resume|restart) (the )?clock | kick ?off /.test(s))return{clock:true};
+  if(/ (stop|pause) (the )?clock /.test(s))return{clock:false};
+  if(/ goal kick /.test(s))return{err:true};
+  const nm=n=>' '+n.toLowerCase().replace(/[^a-z0-9 ]/g,' ').trim()+' ';let side=null;
+  if(/ (opponent|opponents|opp|other team|them|they|their|visitors?) /.test(s)||(nm(S.opp).trim()&&s.includes(nm(S.opp))))side='opp';else if(nm(S.team).trim()&&s.includes(nm(S.team)))side='us';
+  const stat=VT.find(([,r])=>r.test(s));
+  if(/ (subs?|substitution|replaces|replacing|in for|on for|comes on|goes in) /.test(s)||(!stat&&/ (for|in|on) /.test(s)&&vMentions(s,'us').length===2)){
+    const m=vMentions(s,'us');if(m.some(x=>x.bad))return{err:true,why:`No #${m.find(x=>x.bad).bad} on ${S.team}`};
+    if(m.length!==2)return{err:true,why:'Say who goes on, then who comes off: “sub 9 for 4”'};
+    const firstOff=/ (out|off) /.test(s.slice(m[0].i,m[1].i+1)),[inn,out]=firstOff?[m[1].p,m[0].p]:[m[0].p,m[1].p],ln=lineup();
+    if(ln.on.has(inn.id)||!ln.on.has(out.id))return{err:true,why:ln.on.has(inn.id)?`${who('us',inn.id)} is already on the field`:`${who('us',out.id)} is not on the field`};
+    if(sentOff(inn.id))return{err:true,why:who('us',inn.id)+' was sent off'};
+    return{sub:[inn.id,out.id]};
+  }
+  let ast=null;const am=s.match(/ assist(?:ed)?(?: by| from| to)? (\d{1,2}|[a-z]+(?: [a-z]+)?) /);
+  if(am&&stat&&stat[0]==='g'){const m=vMentions(' '+am[1]+' ',side).filter(x=>!x.bad);if(m[0]){ast=m[0];s=s.slice(0,am.index)+' '}}
+  const t=stat?stat[0]:/ assist(ed|s)? /.test(s)?'ast':null;if(!t)return{err:true};
+  const m=vMentions(s,side),gk=lineup().gk;
+  if(m[0]&&m[0].bad){if(side==='opp'&&!hasOpp())return{side,pid:'team',t};return{err:true,why:`No #${m[0].bad} on ${side==='opp'?S.opp:S.team}`}}
+  if(m[0])return{side:m[0].side,pid:m[0].p.id,t,ast:ast&&ast.side===m[0].side&&ast.p!==m[0].p?ast:null};
+  if(side==='opp')return{side,pid:'team',t};
+  if(t==='sv'||/ (keeper|goalie|goalkeeper) /.test(s))return{side:'us',pid:gk||'team',t};
+  if(t==='ck'||t==='os'||/ team /.test(s))return{side:'us',pid:'team',t};
+  return{need:true,t};
+}
+function vRun(texts){
+  const list=Array.isArray(texts)?texts:[texts];let best=null;
+  for(const raw of list){const res=String(raw).split(/[.;!?\n]+|,\s*| and then | then /i).map(x=>x.trim()).filter(Boolean).map(x=>({x,r:vParse(x)})),ok=res.filter(o=>!o.r.err).length;if(!best||ok>best.ok)best={res,ok}}
+  const msg=$('#vmsg'),done=[],bad=[];
+  // read each phrase again as it runs, so “sub 9 for 4, 9 goal” sees the change
+  for(const{x}of best?best.res:[]){const r=vParse(x);
+    if(r.undo){$('#undo').click();done.push('Undo');continue}
+    if(r.clock!==undefined){setClock(r.clock);done.push(r.clock?'Clock started':'Clock paused');continue}
+    if(r.err){bad.push(r.why||`“${x}”`);continue}
+    if(r.need){pend=r.t;sel=null;mode=null;render();done.push(L[r.t]+': now tap the player');continue}
+    if(r.sub){const e=doSub(...r.sub);render();done.push(desc(e));continue}
+    const e=record(r.side,r.pid,r.t);let d=desc(e);
+    if(r.ast){const a=push({side:r.ast.side,pid:r.ast.p.id,t:'ast',of:e.id});a.c=e.c;assistFor=null;save();render();d+=', assist '+who(r.ast.side,r.ast.p.id)}
+    done.push(d);
+  }
+  msg.className='vmsg'+(bad.length?' bad':done.length?' ok':'');
+  msg.textContent=(done.length?'Logged: '+done.join(' | '):'')+(bad.length?(done.length?'  ':'')+'Didn’t log: '+bad.join(', ')+'. Try “7 goal” or tap the buttons.':'')||VHINT;msg.hidden=false;
+}
+{
+  const box=$('#vbox');let doneLen=0,vt=null;
+  $('#vmsg').textContent=VHINT;
+  const flush=(all)=>{clearTimeout(vt);if(box.value.length<doneLen)doneLen=0;const chunk=box.value.slice(doneLen).trim();doneLen=box.value.length;if(chunk)vRun(chunk);if(all){box.value='';doneLen=0}};
+  // Dictation types as you talk; a short pause logs what was said so far
+  box.addEventListener('input',()=>{clearTimeout(vt);vt=setTimeout(()=>flush(false),1400)});
+  box.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();flush(true)}});
+  box.addEventListener('blur',()=>flush(true));
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition,mic=$('#vmic');
+  if(SR&&window.top===window){
+    mic.hidden=false;let rec=null;
+    mic.onclick=()=>{
+      if(rec){rec.stop();return}
+      try{rec=new SR()}catch(e){mic.hidden=true;return}
+      rec.lang='en-US';rec.interimResults=false;rec.continuous=false;rec.maxAlternatives=3;
+      mic.setAttribute('aria-pressed','true');mic.textContent='Listening';
+      rec.onresult=e=>{const r=e.results[e.results.length-1],alts=[];for(let i=0;i<r.length;i++)alts.push(r[i].transcript);vRun(alts)};
+      rec.onerror=e=>{const m=$('#vmsg');m.className='vmsg bad';m.textContent=e.error==='not-allowed'||e.error==='service-not-allowed'?'Microphone blocked. Allow it in Settings, or use the keyboard mic in the box.':e.error==='network'?'The Speak button needs a signal. The keyboard mic in the box works offline.':e.error==='no-speech'?'Didn’t hear anything. Tap Speak and call the play.':'Voice stopped ('+e.error+'). Use the keyboard mic in the box.'};
+      rec.onend=()=>{rec=null;mic.setAttribute('aria-pressed','false');mic.textContent='Speak'};
+      try{rec.start()}catch(e){rec=null;mic.setAttribute('aria-pressed','false');mic.textContent='Speak'}
+    };
+  }
+}
+
+// ---- Season Sheet and recap Docs, in each person's own Google Drive ----
+const PCOL=['MIN','G','A','SH','SOG','SV','GA','TKL','INT','FC','YC','RC'];
+function buildPayload(c){
+  const id=`${S.date} ${S.team} vs ${S.opp}`,ps=[];for(let p=1;p<=c.maxP;p++){const x=c.per[p]||{us:0,opp:0};ps.push(perLabel(p)+' '+x.us+'-'+x.opp)}if(c.so.n)ps.push(`PKs ${c.so.us}-${c.so.opp}`);
+  const tl=(t,pre)=>({[pre+'Shots']:sh(t),[pre+'On target']:sog(t),[pre+'Saves']:t.sv,[pre+'Corners']:t.ck,[pre+'Offsides']:t.os,[pre+'Fouls']:t.f,[pre+'Yellow']:t.yc,[pre+'Red']:t.rc});
+  const game={'Game ID':id,'Date':S.date,'Team':S.team,'Opponent':S.opp,'Goals':c.score.us,'Opp goals':c.score.opp,'Result':outcome(c),'By period':ps.join(', '),...tl(c.R.us.tot,''),...tl(c.R.opp.tot,'Opp '),'Notes':S.notes||'','Sent at':new Date().toLocaleString()};
+  const players=[];
+  for(const side of showOppTable(c)||any(c.R.opp.by.team)?['us','opp']:['us']){
+    const T=c.R[side],base={'Game ID':id,'Date':S.date,'Team':S.team,'Opponent':S.opp,'Side':side==='us'?'Our team':'Opponent'};
+    const row=(num,name,st,m)=>{const v=vals(st,m),o={...base,'#':num,'Player':name};PCOL.forEach((k,i)=>o[k]=v[i]);return o};
+    for(const p of rosterOf(side))players.push(row(p.num,p.name,T.by[p.id]||blank(),side==='us'?mins(c.ln.secs[p.id]):0));
+    if(any(T.by.team))players.push(row('','Team (not sure who)',T.by.team,0));
+  }
+  return{game,players};
+}
+// ---- Google sign-in: each person's own Drive, only files Touchline makes (drive.file) ----
+const GCID_BUILTIN='911328290422-arnnfqqkoff0vb820bv20ra65jhdh42m.apps.googleusercontent.com';// paste the Google client ID here once it's created, so nobody has to enter it
+const gcid=()=>(GCID_BUILTIN||S.gclient||'').trim();
+const gOK=()=>window.top===window&&(location.protocol==='https:'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname));
+const gUse=()=>!!gcid()&&gOK();
+const exportOn=()=>gUse();
+const gToken=()=>S.gauth&&S.gauth.token&&S.gauth.exp>Date.now()+60000?S.gauth.token:null;
+const TG=['Shots','On target','Saves','Corners','Offsides','Fouls','Yellow','Red'];
+const GH=['Game ID','Date','Team','Opponent','Goals','Opp goals','Result','By period',...TG,...TG.map(x=>'Opp '+x),'Notes','Sent at'];
+const PH=['Game ID','Date','Team','Opponent','Side','#','Player',...PCOL];
+const af=x=>`=ARRAYFORMULA(IF(A5:A9="",,${x}))`;
+const SEASON_TOP=[['Season stats'],['Everything on this tab updates on its own from the Games and Players tabs. GP counts games a player was on the roster.'],[''],
+  ['Team','GP','W','L','T','Goals for','Goals against','Goal difference'],
+  ['=SORT(UNIQUE(FILTER(Games!C2:C,Games!C2:C<>"")))',af('COUNTIFS(Games!C2:C,A5:A9)'),...['W','L','T'].map(r=>af(`COUNTIFS(Games!C2:C,A5:A9,Games!G2:G,"${r}")`)),af('SUMIF(Games!C2:C,A5:A9,Games!E2:E)'),af('SUMIF(Games!C2:C,A5:A9,Games!F2:F)'),af('F5:F9-G5:G9')]];
+const SUMS=PCOL.map((k,i)=>[k,String.fromCharCode(72+i)]);
+const SEASON_Q=`=QUERY(Players!A1:S,"select C, G, count(H), ${SUMS.map(([,c])=>`sum(${c})`).join(', ')}, sum(H)/count(H) where E = 'Our team' and G <> 'Team (not sure who)' and G is not null group by C, G order by C, sum(I) desc label C 'Team', G 'Player', count(H) 'GP', ${SUMS.map(([k,c])=>`sum(${c}) '${k}'`).join(', ')}, sum(H)/count(H) 'MIN per game' format sum(H)/count(H) '0'",1)`;
+async function gSignIn(next){
+  if(!gUse()){toast('Google sign-in works in the Touchline app on its website.');return}
+  const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  const st=uid()+uid(),v=b64(crypto.getRandomValues(new Uint8Array(32)));
+  let long=false;try{const r=await wait(fetch('/api/google'),6000);long=r.ok&&!!(await r.json()).ready}catch(e){}
+  try{localStorage.setItem('tl.oauth',JSON.stringify({st,next,v}))}catch(e){}
+  const q=new URLSearchParams({client_id:gcid(),redirect_uri:location.origin+location.pathname,response_type:'token',scope:'https://www.googleapis.com/auth/drive.file openid email',include_granted_scopes:'true',state:st});
+  if(S.gauth&&S.gauth.email)q.set('login_hint',S.gauth.email);else q.set('prompt','select_account');
+  if(long){q.set('response_type','code');q.set('access_type','offline');q.set('prompt',S.gauth&&S.gauth.email?'consent':'select_account consent');q.set('code_challenge_method','S256');q.set('code_challenge',b64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v))))}
+  location.assign('https://accounts.google.com/o/oauth2/v2/auth?'+q);
+}
+// Google limits each sign-in to an hour. When the site can renew it (api/google.mjs), do that quietly;
+// the renewal pass is a locked cookie on this phone that runs out two hours after its last use.
+const gPost=body=>wait(fetch('/api/google',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),20000);
+const gKept=()=>!!(S.gauth&&S.gauth.keep>Date.now());
+let gRen=null;
+function gRenew(){
+  return gRen||(gRen=(async()=>{
+    try{
+      const r=await gPost({action:'renew'}),j=await r.json().catch(()=>null);
+      if(!S.gauth)return null;
+      if(r.ok&&j&&j.ok){Object.assign(S.gauth,{token:j.access_token,exp:Date.now()+j.expires_in*1000,keep:j.until});save();return j.access_token}
+      if(r.status===401){S.gauth.keep=0;save()}
+    }catch(e){}
+    return null;
+  })().finally(()=>{gRen=null}));
+}
+const gFresh=async()=>gToken()||(gKept()?await gRenew():null);
+// While the app is open, renew ten minutes early so a send never has to stop for a sign-in
+const gTick=()=>{if(gUse()&&gKept()&&S.gauth.exp-Date.now()<600000&&navigator.onLine!==false&&document.visibilityState==='visible')gRenew()};
+setInterval(gTick,60000);document.addEventListener('visibilitychange',gTick);
+async function gApi(url,opts={}){
+  const t=await gFresh();if(!t)throw Object.assign(new Error('Sign in to Google first.'),{signin:true});
+  const r=await wait(fetch(url,{...opts,headers:{...(opts.headers||{}),Authorization:'Bearer '+t}}),30000);
+  if(r.status===401){S.gauth.token='';save();if(!opts.again&&await gFresh())return gApi(url,{...opts,again:true});throw Object.assign(new Error('Google sign-in expired.'),{signin:true})}
+  if(r.status===404)throw Object.assign(new Error('That Google file is gone.'),{notfound:true});
+  if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}throw new Error('Google said: '+(m||('error '+r.status)))}
+  return r.status===204?{}:r.json();
+}
+const J={'Content-Type':'application/json'};
+const SHEETS='https://sheets.googleapis.com/v4/spreadsheets';
+async function gSeason(){
+  if(S.gseason&&S.gseason.id)return S.gseason;
+  const ss=await gApi(SHEETS,{method:'POST',headers:J,body:JSON.stringify({properties:{title:'Touchline stats season'},sheets:[{properties:{sheetId:0,title:'Season'}},{properties:{sheetId:1,title:'Games',gridProperties:{frozenRowCount:1}}},{properties:{sheetId:2,title:'Players',gridProperties:{frozenRowCount:1}}}]})});
+  const id=ss.spreadsheetId;
+  await gApi(`${SHEETS}/${id}/values:batchUpdate`,{method:'POST',headers:J,body:JSON.stringify({valueInputOption:'USER_ENTERED',data:[{range:'Games!A1',values:[GH]},{range:'Players!A1',values:[PH]},{range:'Season!A1',values:SEASON_TOP},{range:'Season!A11',values:[['Players'],[SEASON_Q]]}]})});
+  const bold=(sid,r,c)=>({repeatCell:{range:{sheetId:sid,startRowIndex:r,endRowIndex:r+1,startColumnIndex:0,endColumnIndex:c},cell:{userEnteredFormat:{textFormat:{bold:true}}},fields:'userEnteredFormat.textFormat.bold'}});
+  try{await gApi(`${SHEETS}/${id}:batchUpdate`,{method:'POST',headers:J,body:JSON.stringify({requests:[bold(0,0,1),bold(0,3,8),bold(0,10,1),bold(0,11,16),bold(1,0,GH.length),bold(2,0,PH.length)]})})}catch(e){}
+  S.gseason={id,url:ss.spreadsheetUrl||`https://docs.google.com/spreadsheets/d/${id}/edit`};save();renderGoogle();
+  return S.gseason;
+}
+// Text that starts like a formula is kept as plain text
+const cell=v=>typeof v==='string'&&/^[=+\-@]/.test(v)?"'"+v:(v===undefined||v===null?'':v);
+async function gSendSeason(pl,again){
+  const sh=await gSeason(),id=pl.game['Game ID'];
+  let got;
+  try{got=await gApi(`${SHEETS}/${sh.id}/values:batchGet?ranges=${encodeURIComponent('Games!A:A')}&ranges=${encodeURIComponent('Players!A:A')}`)}
+  catch(e){if(e.notfound&&!again){S.gseason=null;save();return gSendSeason(pl,true)}throw e}
+  const del=[];
+  [[1,0],[2,1]].forEach(([sid,i])=>{const v=(got.valueRanges&&got.valueRanges[i]&&got.valueRanges[i].values)||[];for(let r=v.length-1;r>=1;r--)if(v[r]&&v[r][0]===id)del.push({deleteDimension:{range:{sheetId:sid,dimension:'ROWS',startIndex:r,endIndex:r+1}}})});
+  if(del.length)await gApi(`${SHEETS}/${sh.id}:batchUpdate`,{method:'POST',headers:J,body:JSON.stringify({requests:del})});
+  const app=(range,rows)=>gApi(`${SHEETS}/${sh.id}/values/${encodeURIComponent(range)}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`,{method:'POST',headers:J,body:JSON.stringify({values:rows})});
+  await app('Games!A1',[GH.map(h=>cell(pl.game[h]))]);
+  if(pl.players.length)await app('Players!A1',pl.players.map(p=>PH.map(h=>cell(p[h]))));
+  return{ok:true,replaced:del.length>0,url:sh.url};
+}
+function docHtml(d){
+  const tb=t=>'<table border="1" cellpadding="4" style="border-collapse:collapse">'+t.map((r,i)=>'<tr>'+r.map(c=>i?`<td>${esc(c)}</td>`:`<th>${esc(c)}</th>`).join('')+'</tr>').join('')+'</table>';
+  return '<html><body><h1>'+esc(d.title)+'</h1>'+(d.lines||[]).map(l=>'<p>'+esc(l)+'</p>').join('')+(d.sections||[]).map(x=>'<h2>'+esc(x.heading)+'</h2>'+(x.table&&x.table.length?tb(x.table):'')+(x.after?'<p>'+esc(x.after)+'</p>':'')).join('')+(d.footer?'<p><i>'+esc(d.footer)+'</i></p>':'')+'</body></html>';
+}
+async function gSendDoc(d){
+  const prev=S.gdocs[d.id],b='cs'+uid()+uid();
+  const meta=prev?{name:d.title}:{name:d.title,mimeType:'application/vnd.google-apps.document'};
+  const body=`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: text/html; charset=UTF-8\r\n\r\n${docHtml(d)}\r\n--${b}--`;
+  const url=prev?`https://www.googleapis.com/upload/drive/v3/files/${prev.id}?uploadType=multipart&fields=id,webViewLink`:'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink';
+  let f;
+  try{f=await gApi(url,{method:prev?'PATCH':'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body})}
+  catch(e){if(prev&&!e.signin){delete S.gdocs[d.id];save();return gSendDoc(d)}throw e}
+  const link=f.webViewLink||`https://docs.google.com/document/d/${f.id}/edit`;
+  S.gdocs[d.id]={id:f.id,url:link};save();
+  return{ok:true,url:link,updated:!!prev};
+}
+const exportSheet=pl=>gSendSeason(pl);
+const exportDoc=d=>gSendDoc(d);
+function linkMsg(m,text,url,label){m.textContent=text;if(url&&/^https:\/\/docs\.google\.com\//.test(url)){const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';a.textContent=label;m.append(' ',a)}}
+function renderGoogle(){
+  const who=$('#g-who'),inb=$('#g-in'),out=$('#g-out');if(!who)return;
+  out.hidden=!(S.gauth&&S.gauth.email);inb.textContent=S.gauth&&S.gauth.email?'Switch Google account':'Sign in with Google';
+  if(!gcid()){inb.disabled=true;who.textContent='Google sign-in needs a one-time setup by whoever runs this app (a Google client ID).';return}
+  if(!gOK()){inb.disabled=true;who.textContent='Google sign-in works in the Touchline app on its website, not inside Claude.';return}
+  inb.disabled=false;
+  if(S.gauth&&S.gauth.email){linkMsg(who,'Signed in as '+S.gauth.email+'.'+(gKept()?' Stays signed in for two hours after you last use it.':'')+(S.gseason?'':' Your season Sheet is made on your first send.'),S.gseason&&S.gseason.url,'Open season Sheet')}
+  else who.textContent='Not signed in. Your games stay on this phone until you sign in.';
+}
+async function sendHistory(id,quiet){
+  const g=S.history.find(x=>x.id===id);if(!g||!g.payload)return;
+  try{await exportSheet(g.payload);g.sent=true;save();render();toast(`${g.team} vs ${g.opp} sent to your Google Sheet`)}
+  catch(e){
+    if(e.signin&&!quiet){gSignIn('hist:'+id);return}
+    if(!quiet)toast(e.message);else $('#sheetMsg').textContent='Not sent to the Sheet yet: '+e.message+' Use Send to Sheet under Saved games.';
+  }
+}
+function buildDoc(c){
+  const u=c.score.us,o=c.score.opp,long=dateOf(S.date).toLocaleDateString(undefined,{month:'long',day:'numeric',year:'numeric'}),r=outcome(c);
+  const res=(r==='W'?`${S.team} beat ${S.opp} ${u}-${o}`:r==='L'?`${S.team} lost to ${S.opp} ${o}-${u}`:`${S.team} and ${S.opp} tied ${u}-${o}`)+pkTxt(c)+'.';
+  const head=['Team'],ru=[S.team],ro=[S.opp];
+  for(let p=1;p<=c.maxP;p++){const x=c.per[p]||{us:0,opp:0};head.push(perLong(p));ru.push(x.us);ro.push(x.opp)}
+  head.push('Final');ru.push(u);ro.push(o);
+  const sections=[{heading:'Score by period',table:[head,ru,ro],after:goalsText(c).join('. ')},{heading:'Team comparison',table:[['',S.team,S.opp],...cmpRows().map(([k,f])=>[k,f(c.R.us.tot,c,'us'),f(c.R.opp.tot,c,'opp')])]}];
+  for(const side of showOppTable(c)?['us','opp']:['us']){
+    const T=c.R[side],t=[['#','Player',...cols]];
+    for(const p of rosterOf(side))t.push([p.num,p.name,...vals(T.by[p.id]||blank(),minFor(c,side,p.id))]);
+    if(any(T.by.team))t.push(['','Team (not sure who)',...vals(T.by.team,'')]);
+    t.push(['','Total',...vals(T.tot,'')]);
+    const ld=leaders(c,side);sections.push({heading:tname(side),table:t,after:ld.length?'Leaders: '+ld.join(' · '):''});
+  }
+  if(S.notes.trim())sections.push({heading:'Notes',after:S.notes.trim()});
+  return{id:`${S.date} ${S.team} vs ${S.opp}`,title:`${S.team} ${u}, ${S.opp} ${o} (${fmtDate(S.date)})`,lines:[long,res],sections,footer:'Stats kept from the sideline with Touchline stats.'};
+}
+$('#sendDoc').onclick=async ev=>{
+  const b=ev.currentTarget,m=$('#sheetMsg');b.disabled=true;m.textContent='Making the recap Doc…';
+  try{
+    const r=await exportDoc(buildDoc(compute()));
+    if(r.url)linkMsg(m,r.updated?'Recap Doc updated.':'Recap Doc saved to your Google Drive.',r.url,'Open the Doc');
+    else m.textContent=r.unconfirmed?'Sent. The recap Doc should be in your Google Drive in a moment.':'Recap Doc created in your Google Drive.';
+    toast('Recap saved to Google Docs');
+  }catch(e){if(e.signin){gSignIn('doc');return}m.textContent=e.message}
+  finally{b.disabled=false}
+};
+$('#sendSheet').onclick=async ev=>{
+  const b=ev.currentTarget,m=$('#sheetMsg');b.disabled=true;m.textContent='Sending to your Google Sheet…';
+  try{const r=await exportSheet(buildPayload(compute()));if(r.unconfirmed)m.textContent='Sent. Open the Sheet to check it arrived.';else linkMsg(m,`Sent to your season Sheet${r.replaced?' (replaced the earlier copy of this game)':''}.`,r.url,'Open the Sheet');toast('Sent to Google Sheet')}
+  catch(e){if(e.signin){gSignIn('sheet');return}m.textContent=e.message}finally{b.disabled=false}
+};
+$('#g-in').onclick=()=>gSignIn('signin');
+$('#g-out').onclick=()=>{const t=S.gauth&&S.gauth.token;if(t)try{fetch('https://oauth2.googleapis.com/revoke?token='+encodeURIComponent(t),{method:'POST'}).catch(()=>{})}catch(e){}if(S.gauth&&S.gauth.keep)gPost({action:'out'}).catch(()=>{});S.gauth=null;save();renderGoogle();render();toast('Signed out of Google')};
+async function gReturn(){
+  const h=new URLSearchParams(/(^|[#&])(access_token|error)=/.test(location.hash)?location.hash.slice(1):location.search);
+  if(!h.get('state')||!(h.get('access_token')||h.get('code')||h.get('error')))return;
+  let saved=null;try{saved=JSON.parse(localStorage.getItem('tl.oauth'))}catch(e){}
+  try{history.replaceState(null,'',location.pathname);localStorage.removeItem('tl.oauth')}catch(e){}
+  if(!saved||h.get('state')!==saved.st)return;
+  if(h.get('error')){toast('Google sign-in was cancelled');return}
+  let got={access_token:h.get('access_token'),expires_in:+h.get('expires_in')||3600,until:0};
+  if(!got.access_token){
+    try{const r=await gPost({action:'code',code:h.get('code'),verifier:saved.v,redirect_uri:location.origin+location.pathname});got=await r.json();if(!got.ok)throw new Error(got.error||'')}
+    catch(e){toast(e.message&&e.message!=='timeout'?e.message:'Google sign-in did not finish. Try again.');return}
+  }
+  S.gauth={token:got.access_token,exp:Date.now()+got.expires_in*1000,keep:got.until||0,email:(S.gauth&&S.gauth.email)||''};save();
+  try{const u=await gApi('https://www.googleapis.com/oauth2/v3/userinfo');S.gauth.email=u.email||S.gauth.email;save()}catch(e){}
+  render();if(S.tab==='setup')fillSetup();
+  const n=saved.next||'';
+  if(n==='sheet')$('#sendSheet').click();else if(n==='doc')$('#sendDoc').click();else if(n.startsWith('hist:'))sendHistory(n.slice(5),false);
+  else toast('Signed in to Google'+(S.gauth.email?' as '+S.gauth.email:''));
+}
+// ---- Saved teams: pick a team to fill name, color and roster for either side ----
+if(!Array.isArray(S.teams))S.teams=[];
+const findTeam=name=>S.teams.find(t=>t.name.trim().toLowerCase()===String(name||'').trim().toLowerCase());
+function loadTeam(side,t){
+  const text=t.roster.map(p=>(p.num?p.num+' ':'')+p.name).join('\n'),r=parseRoster(text,rosterOf(side),side,true);
+  if(side==='opp'){S.oppRoster=r.list;S.opp=t.name}else{S.roster=r.list;S.team=t.name;S.sample=false}
+  if(okHex(t.color))S.colors[side]=t.color;
+  if(side==='us'){if(!started()){if(t.plen>0)S.plen=t.plen;if(SIZES.includes(t.onField))S.onField=t.onField}S.lineups={};fixStart(true)}
+  sel=null;pend=null;assistFor=null;mode=null;save();
+  return r;
+}
+function saveTeam(side){
+  const name=tname(side).trim()||'My team',roster=rosterOf(side).map(p=>({num:p.num,name:p.name}));
+  const t=findTeam(name);
+  if(t)Object.assign(t,{color:col(side),roster,plen:S.plen,onField:S.onField});else S.teams.push({id:uid(),name,color:col(side),roster,plen:S.plen,onField:S.onField});
+  save();renderPickers();toast((t?'Updated ':'Saved ')+name+' in your saved teams');
+}
+function renderPickers(){
+  for(const side of['us','opp']){
+    const cur=findTeam(tname(side)),p=$('#pick-'+side);
+    p.innerHTML='<option value="">'+(S.teams.length?'Choose a saved team…':'No saved teams yet')+'</option>'+S.teams.map(t=>`<option value="${esc(t.id)}" ${cur===t?'selected':''}>${esc(t.name)} (${t.roster.length})</option>`).join('');
+    const del=document.querySelector(`[data-delt="${side}"]`);del.hidden=!cur;if(cur)del.textContent='Delete';
+  }
+}
+document.addEventListener('change',e=>{
+  const side=e.target.dataset&&e.target.dataset.pick;if(!side||!e.target.value)return;
+  const t=S.teams.find(x=>x.id===e.target.value);if(!t)return;
+  const r=loadTeam(side,t);fillSetup();render();
+  toast(`Loaded ${t.name}: ${r.count} players`+(r.kept?` (kept ${r.kept} who already have stats)`:''));
+});
+// ---- Roster scan from a screenshot or photo ----
+// Published page: Claude reads the image (sample capability). Offline file or no access: on-device OCR (tesseract.js), then a copy-text tip.
+const samplePromise=(window.claude&&typeof window.claude.use==='function')?window.claude.use('sample').catch(()=>null):Promise.resolve(null);
+const scans={us:null,opp:null};
+const wait=(p,ms,v)=>Promise.race([p,new Promise((res,rej)=>setTimeout(()=>v===undefined?rej(new Error('timeout')):res(v),ms))]);
+const TIP='Tip: on iPhone, open the screenshot in Photos, press and hold the names, tap Select All, then Copy, and paste them in the box above. Android: use Google Lens “Copy text”.';
+async function shrink(file){
+  let bmp;
+  try{bmp=await createImageBitmap(file)}catch(e){bmp=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(file)})}
+  const w=bmp.width,h=bmp.height,k=Math.min(1,1600/Math.max(w,h)),cv=document.createElement('canvas');
+  cv.width=Math.max(1,Math.round(w*k));cv.height=Math.max(1,Math.round(h*k));
+  const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.drawImage(bmp,0,0,cv.width,cv.height);
+  return await new Promise(r=>cv.toBlob(r,'image/jpeg',.88));
+}
+// Accepts {teams:[{label,players:[{number,name,unsure}]}]} or the older {players:[...]}
+const cleanPlayers=arr=>Array.isArray(arr)?arr.map(x=>({num:String(x&&x.number!=null?x.number:'').replace(/\D/g,'').slice(0,3),name:String(x&&x.name||'').replace(/[\r\n\t]+/g,' ').replace(/\s+/g,' ').trim().slice(0,40),unsure:!!(x&&x.unsure)})).filter(p=>p.name).slice(0,40):[];
+const cleanTeams=out=>{
+  if(!out||typeof out!=='object')return[];
+  const raw=Array.isArray(out.teams)?out.teams:(Array.isArray(out.players)?[{label:'',players:out.players}]:[]);
+  return raw.map(t=>({label:String(t&&(t.name||t.label)||'').replace(/\s+/g,' ').trim().slice(0,40),players:cleanPlayers(t&&t.players)})).filter(t=>t.players.length).slice(0,4);
+};
+// Same instructions as api/scan.mjs on the website, so both read photos the same way
+const scanPrompt=(side,n)=>`You are reading youth soccer rosters from ${n>1?n+' photos':'a photo'}. ${n>1?'They':'It'} may be a screenshot from a team app or league site, a printed roster, or a handwritten lineup card or scorebook page.
+A scorebook page usually has a Home section and a Visitor section. Each player row has a jersey number and a player name, then boxes for position, starters, goals, assists, shots, saves, cards or minutes. Ignore everything except jersey numbers and names. Ignore coaches, scorekeepers and officials.
+Read handwriting carefully. Names may be first names, last names or both, and may be abbreviated: write what is there, and only correct an obvious slip in a common name. Jersey numbers are 0 to 99 and may be 00; do not mistake tally marks, card marks or minutes for jersey numbers. If several photos show the same team, merge them without duplicates.
+Set "unsure": true for any player whose number or name is hard to read.
+The team using this app is called "${tname('us').replace(/"/g,'')}" and the other team is "${tname('opp').replace(/"/g,'')}"; these names may not appear in the photo.
+Reply with JSON only: {"teams":[{"label":"Home, Visitor, the team name as written, or Team","players":[{"number":"12","name":"Maya Smith","unsure":false}]}],"note":""}
+If you find no roster, reply {"teams":[],"note":"a short reason"}.`;
+// Website (Vercel): api/scan.mjs reads the photo with Claude for anyone signed in with Google
+const toB64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(blob)});
+async function siteScan(side,imgs){
+  const t=await gFresh();if(!t)throw Object.assign(new Error('signin'),{signin:true});
+  const images=[];for(const b of imgs)images.push({type:'image/jpeg',data:await toB64(b)});
+  const r=await wait(fetch('/api/scan',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+t},body:JSON.stringify({images,team:tname('us'),opp:tname('opp')})}),90000);
+  let j=null;try{j=await r.json()}catch(e){}
+  if(r.status===404||(j&&j.code==='not_configured'))throw Object.assign(new Error('not set up'),{off:true});
+  if(r.status===401)throw Object.assign(new Error('signin'),{signin:true});
+  if(!r.ok||!j||!j.ok)throw new Error((j&&j.error)||'The photo reader had a problem.');
+  return j.result;
+}
+let tessP=null;
+function loadTess(){return tessP||(tessP=new Promise((res,rej)=>{if(window.Tesseract)return res(window.Tesseract);const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=()=>window.Tesseract?res(window.Tesseract):rej(new Error('missing'));s.onerror=()=>{tessP=null;rej(new Error('load'))};document.head.appendChild(s)}))}
+const STOP=new Set('G F C PG SG SF PF FR SO JR SR GUARD FORWARD CENTER NO NUM NUMBER NAME NAMES PLAYER PLAYERS POS POSITION HT HEIGHT GR GRADE YR YEAR CLASS ROSTER TEAM HEAD ASSISTANT COACH COACHES MANAGER JERSEY SCHOOL'.split(' '));
+function parseOcr(text){
+  const out=[],seen=new Set();
+  for(const raw of String(text).split('\n')){
+    const line=raw.replace(/[|_[\]{}]+/g,' ').trim();if(!line||/coach|manager|staff|roster|schedule/i.test(line))continue;
+    const toks=line.split(/\s+/);let num='';
+    for(const t of toks){const m=t.match(/^#?(\d{1,2})[.,):]?$/);if(m){num=m[1];break}}
+    const words=toks.map(t=>t.replace(/[^A-Za-z'’-]/g,'')).filter(w=>w.length>=2&&/^[A-Z]/.test(w)&&!STOP.has(w.toUpperCase()));
+    if(!words.length||(!num&&words.length<2))continue;
+    const name=words.slice(0,2).map(w=>w===w.toUpperCase()?w[0]+w.slice(1).toLowerCase():w).join(' ');
+    const key=num+'|'+name.toLowerCase();if(seen.has(key))continue;seen.add(key);out.push({num,name});
+  }
+  // A real roster lists numbers; once most lines have one, unnumbered lines are headings or noise
+  const numbered=out.filter(p=>p.num);
+  return (numbered.length>=3?numbered:out).slice(0,40);
+}
+async function ocr(img,msg){
+  msg.textContent='Getting the photo reader (first time takes a moment)…';
+  const T=await wait(loadTess(),20000);
+  const w=await wait(T.createWorker('eng',1,{logger:m=>{const p=Math.round((m.progress||0)*100);if(m.status==='recognizing text')msg.textContent='Reading the photo… '+p+'%';else if(/load/.test(m.status||''))msg.textContent='Getting the photo reader… '+p+'%'}}),60000);
+  try{const r=await wait(w.recognize(img),60000);return parseOcr(r.data.text)}finally{try{w.terminate()}catch(e){}}
+}
+const shortName=n=>{const p=n.split(' ').filter(Boolean);return p.length>1?p[0]+' '+p[p.length-1][0].toUpperCase()+'.':n};
+const disp=n=>S.shortNames?shortName(n):n;
+const taOf=side=>$(side==='opp'?'#f-oroster':'#f-roster');
+function showReview(side){
+  const sc=scans[side],r=$('#rev-'+side);if(!sc){r.hidden=true;return}
+  const team=sc.teams[sc.pick],list=team.players;
+  const hasList=!!taOf(side).value.trim()&&!(side==='us'&&S.sample),unsure=list.filter(p=>p.unsure||!p.num).length;
+  r.hidden=false;
+  r.innerHTML=`<p style="margin:0;font-weight:700">Found ${list.length} player${list.length===1?'':'s'}${sc.how==='ocr'?' — read on this phone, so check the spelling':''}</p>
+  ${sc.teams.length>1?`<p class="help" style="margin:8px 0 4px">This photo has more than one team. Which is ${esc(tname(side))}?</p><div class="seg">${sc.teams.map((t,i)=>`<button data-rpick="${i}" data-rside="${side}" aria-pressed="${i===sc.pick}">${esc(t.label||('Team '+(i+1)))} (${t.players.length})</button>`).join('')}</div>`:''}
+  ${unsure?`<p class="note warnline">${unsure} marked to check: fix anything that's wrong below.</p>`:'<p class="note">Fix any name or number below before saving.</p>'}
+  <div class="rlist">${list.map((p,i)=>`<div class="rrow ${p.unsure||!p.num?'unsure':''}"><input class="rnum" inputmode="numeric" aria-label="Jersey number" value="${esc(p.num)}" placeholder="#" data-ri="${i}" data-rf="num" data-rside="${side}"><input class="rname" aria-label="Player name" value="${esc(p.name)}" data-ri="${i}" data-rf="name" data-rside="${side}"><button class="rx" data-rdel="${i}" data-rside="${side}" aria-label="Remove ${esc(p.name)}">×</button></div>`).join('')}</div>
+  <label class="chk"><input type="checkbox" data-short="${side}" ${S.shortNames?'checked':''}> Shorten last names when saving (Maya S.)</label>
+  <div class="row" style="margin:8px 0 0"><button class="btn pri" data-rev="replace" data-rside="${side}">${hasList?'Replace list':'Use these players'}</button>${hasList?`<button class="btn" data-rev="add" data-rside="${side}">Add to list</button>`:''}<button class="btn" data-rev="cancel" data-rside="${side}">Cancel</button></div>`;
+}
+function useScan(side,mode){
+  const sc=scans[side];if(!sc)return;const ta=taOf(side),list=sc.teams[sc.pick].players.filter(p=>p.name.trim());
+  const have=new Set(mode==='add'?ta.value.split('\n').map(l=>(l.trim().match(/^#?(\d{1,3})/)||[])[1]).filter(Boolean):[]);
+  const lines=list.filter(p=>!p.num||!have.has(p.num)).map(p=>(p.num?p.num+' ':'')+disp(p.name.trim()));
+  ta.value=mode==='add'&&ta.value.trim()&&!(side==='us'&&S.sample)?ta.value.trim()+'\n'+lines.join('\n'):lines.join('\n');
+  scans[side]=null;$('#rev-'+side).hidden=true;
+  $('#applyRoster').click();
+  $('#scanmsg-'+side).textContent=`Saved from the photo. To fix a name or number, edit the box above and tap Save rosters.`;
+}
+async function scan(side,files){
+  const msg=$('#scanmsg-'+side),btn=document.querySelector(`[data-scan="${side}"]`);
+  btn.disabled=true;scans[side]=null;showReview(side);msg.textContent=files.length>1?`Reading ${files.length} photos…`:'Reading the photo…';
+  try{
+    const imgs=[];for(const f of files.slice(0,3))imgs.push(await shrink(f));
+    let teams=null,how='',note='';
+    const sample=await wait(samplePromise,10000,null);
+    if(sample){
+      try{
+        const lim=await sample.limits();
+        if(lim&&lim.images){
+          msg.textContent='Claude is reading the roster…';
+          const out=await sample.json(scanPrompt(side,imgs.length),{images:imgs,modelTier:'complex'});
+          teams=cleanTeams(out);how='claude';note=out&&out.note;
+        }
+      }catch(e){if(e&&e.code==='rate_limited'){msg.textContent='Too many scans in a row. Wait a minute and try again.';return}teams=null}
+    }
+    if(!teams&&gUse()&&await gFresh()){
+      try{msg.textContent='Reading the roster (handwriting too)…';const out=await siteScan(side,imgs);teams=cleanTeams(out);how='claude';note=out&&out.note}
+      catch(e){if(!e.off&&!e.signin)throw e}
+    }
+    if(teams&&!teams.length){msg.textContent='No roster found'+(note?' ('+String(note).slice(0,120)+')':'')+'. Try a closer, well-lit photo of just the numbers and names.';return}
+    if(!teams){
+      const list=await ocr(imgs[0],msg);how='ocr';teams=list.length?[{label:'',players:list}]:[];
+      if(!teams.length){msg.textContent='Couldn’t pick out players in that photo. '+(gUse()&&!gToken()?'Sign in with Google under Google Drive below to read handwriting. ':'')+TIP;return}
+    }
+    // pick the team that matches this side's name, else Home for us / Visitor for them, else the first
+    const nm=tname(side).toLowerCase();let pick=teams.findIndex(t=>t.label&&t.label.toLowerCase().includes(nm));
+    if(pick<0&&teams.length>1){const other=tname(side==='us'?'opp':'us').toLowerCase();const notOther=teams.findIndex(t=>!(t.label&&t.label.toLowerCase().includes(other)));pick=teams.findIndex(t=>t.label&&t.label.toLowerCase().includes(other))>=0?notOther:(side==='opp'?Math.min(1,teams.length-1):0)}
+    scans[side]={teams,pick:Math.max(0,pick),how};
+    msg.textContent=how==='ocr'&&gUse()&&!gToken()?'Read on this phone. For handwriting, sign in with Google under Google Drive below and scan again.':'';
+    showReview(side);
+  }catch(e){msg.textContent=(e&&e.message&&!/timeout|load|missing|fetch/i.test(e.message)?e.message+' ':'The photo reader needs an internet connection. ')+(gUse()&&!gToken()?'Signed-in Google users can read handwriting. ':'')+TIP}
+  finally{btn.disabled=false}
+}
+for(const side of['us','opp'])$('#file-'+side).addEventListener('change',e=>{const f=e.target.files?[...e.target.files]:[];if(f.length)scan(side,f)});
+// edits in the review list
+document.addEventListener('input',e=>{const d=e.target.dataset;if(d&&d.rf&&scans[d.rside]){const p=scans[d.rside].teams[scans[d.rside].pick].players[+d.ri];if(p){p[d.rf]=d.rf==='num'?e.target.value.replace(/\D/g,'').slice(0,3):e.target.value;p.unsure=false;e.target.closest('.rrow').classList.remove('unsure')}}});
+document.addEventListener('change',e=>{if(e.target.id==='x-on'){S.xbot.on=e.target.checked;save();render();return}const s=e.target.dataset&&e.target.dataset.short;if(s){S.shortNames=e.target.checked;save();showReview(s)}});
+
+// Home-screen app + offline copy, only when hosted on its own site (e.g. Vercel). Inside Claude or a local file this does nothing.
+if(location.protocol==='https:'&&window.top===window&&'serviceWorker' in navigator){
+  try{
+    for(const [rel,href] of [['manifest','manifest.webmanifest'],['apple-touch-icon','apple-touch-icon.png']]){const l=document.createElement('link');l.rel=rel;l.href=href;document.head.appendChild(l)}
+    for(const [n,c] of [['apple-mobile-web-app-capable','yes'],['mobile-web-app-capable','yes'],['apple-mobile-web-app-title','Touchline'],['theme-color','#0c2419']]){const m=document.createElement('meta');m.name=n;m.content=c;document.head.appendChild(m)}
+    navigator.serviceWorker.register('sw.js').catch(()=>{});
+  }catch(e){}
+}
+
+let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(S.tab==='game')render()},150)});
+let wl=null;const wake=async()=>{try{if(!wl&&navigator.wakeLock){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>wl=null)}}catch(e){}};
+document.addEventListener('pointerdown',wake,{passive:true});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')wl=null});
+render();if(S.tab==='setup')fillSetup();
+gReturn();
+}
+</script>
+</body>
+</html>
